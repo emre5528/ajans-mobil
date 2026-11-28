@@ -183,7 +183,7 @@ async function zipPaketiOku(baytlar) {
         yerel + 30 > merkez || u32(yerel) !== 0x04034b50) throw hata();
 
     const ad = decoder.decode(baytlar.subarray(merkez + 46, merkez + 46 + adBoyutu));
-    if (!["ajans-sunum.ajans", "ajans-durum.ajans", "ajans-prova.ajans", "ajans-anahtar.txt"].includes(ad) ||
+    if (!["ajans-sunum.ajans", "ajans-durum.ajans", "ajans-prova.ajans", "ajans-anahtar.txt", "ajans-gorusme.ajans"].includes(ad) ||
         u16(yerel + 6) !== bayrak || u16(yerel + 8) !== yontem ||
         u16(yerel + 26) !== adBoyutu || yerel + 30 + adBoyutu > merkez ||
         decoder.decode(baytlar.subarray(yerel + 30, yerel + 30 + adBoyutu)) !== ad) throw hata();
@@ -275,7 +275,7 @@ function rota() {
         eleman("teknik").open = true;
         ekran("ayarlar");
     } else {
-        ekran(["ana", "yeni", "musteri-bul", "musteriler", "devam-eden", "tamamlanan", "firsatlar", "raporlar", "sunum", "ayarlar", "teslimatlar", "urun-uret"].includes(hash) ? hash : "ana");
+        ekran(["ana", "yeni", "musteri-bul", "musteriler", "devam-eden", "tamamlanan", "firsatlar", "raporlar", "sunum", "ayarlar", "teslimatlar", "urun-uret", "gorusme"].includes(hash) ? hash : "ana");
         if (hash === "teslimatlar") teslimatlariYukle();
         if (hash === "urun-uret") uretimGecmisi();
     }
@@ -1106,3 +1106,102 @@ eleman("ses-testi").addEventListener("click", sesTesti);
 const sesliKutu = eleman("sesli-yanit");
 sesliKutu.checked = sesliYanitAcik();
 sesliKutu.addEventListener("change", () => localStorage.setItem("ajans-sesli-yanit", sesliKutu.checked ? "1" : "0"));
+
+// ---------------- Müşteri görüşmesi (V2 Aşama 3): hızlı ilk yanıt; geçmiş yalnızca bu cihazda ----------------
+const GORUSME_ANAHTAR = "ajans-gorusme";
+function gorusmeYukle() { try { return JSON.parse(localStorage.getItem(GORUSME_ANAHTAR) || '{"proje":"","turlar":[]}'); } catch { return {proje: "", turlar: []}; } }
+function gorusmeKaydet(g) { localStorage.setItem(GORUSME_ANAHTAR, JSON.stringify({proje: g.proje, turlar: g.turlar.slice(-30)})); }
+function tl(a) { return Array.isArray(a) && a.length === 2 ? binlik(a[0]) + "–" + binlik(a[1]) + " ₺" : "belirsiz"; }
+function gorusmeCiz() {
+    const g = gorusmeYukle(), kutu = eleman("gorusme-akis");
+    kutu.replaceChildren();
+    for (const t of g.turlar) {
+        const m = document.createElement("article");
+        m.className = "balon " + (t.rol === "kullanici" ? "ben" : "ajans");
+        if (t.rol === "kullanici" || !t.veri) { m.textContent = String(t.metin); kutu.append(m); continue; }
+        const v = t.veri;
+        const b = (etiket, ic) => { const h = document.createElement("h3"); h.textContent = etiket; m.append(h); if (ic) m.append(ic); };
+        const liste = xs => { const ul = document.createElement("ul"); for (const x of xs) { const li = document.createElement("li"); li.textContent = String(x); ul.append(li); } return ul; };
+        const p = document.createElement("p"); p.textContent = String(v.yanit || v.ozet || ""); m.append(p);
+        if (v.problemler?.length) b("Problemler", liste(v.problemler.map(x => ({soylenen: "Söylenen: ", cikarim: "Çıkarım: ", dogrulanmali: "Doğrulanmalı: "}[x.tur] || "") + x.problem)));
+        if (v.sorular?.length) b("Müşteriye sorulacaklar", liste(v.sorular));
+        if (v.cozumler?.length) b("Çözüm önerileri", liste(v.cozumler.map(c => `${c.ad}: ${c.nasil} (+ ${c.arti} / − ${c.eksi}; ${c.sure})`)));
+        if (v.fiyat) b("Fiyat (TAHMİN)", liste([`Maliyet: ${tl(v.fiyat.maliyet_tl)}`, `Satış: ${tl(v.fiyat.satis_tl)}`, `Aylık: ${tl(v.fiyat.aylik_tl)}`, ...(v.fiyat.varsayimlar || []).map(x => "Varsayım: " + x)]));
+        const alt = document.createElement("small");
+        alt.textContent = (v.not || "") + (t.sure ? ` · yanıt ${t.sure} sn (model ${v.olcum?.model_sure_s ?? "?"} sn)` : "");
+        m.append(alt);
+        if (v.hata) { m.textContent = String(v.hata); }
+        kutu.append(m);
+    }
+    eleman("gorusme-proje").value = g.proje || "";
+    kutu.scrollTop = kutu.scrollHeight;
+}
+async function gorusmeYaniti(numara, belirtec, bas) {
+    for (let i = 0; i < 40; i++) {   // ~4 dk
+        const is = await (await github("/runs/" + numara, belirtec)).json();
+        if (is.status === "completed") {
+            const liste = await (await github("/runs/" + numara + "/artifacts", belirtec)).json();
+            const p = liste.artifacts.find(a => !a.expired && a.name === "ajans-gorusme");
+            if (!p) throw new Error("Görüşme yanıtı üretilemedi (" + is.conclusion + ").");
+            const indir = await github("/artifacts/" + p.id + "/zip", belirtec, null, true);
+            const v = await paketAc(await githubPaketi(indir), null);
+            return {v, sure: Math.round((Date.now() - bas) / 1000)};
+        }
+        eleman("gorusme-bilgi").textContent = "Düşünüyorum… " + Math.round((Date.now() - bas) / 1000) + " sn";
+        await new Promise(t => setTimeout(t, i < 6 ? 5000 : 8000));
+    }
+    throw new Error("Yanıt zamanında gelmedi; Ürün üret / görevler ekranından tekrar deneyin.");
+}
+async function gorusmeGonder() {
+    if (githubIslemSuruyor) return;
+    const metin = eleman("gorusme-mesaj").value.trim();
+    if (metin.length < 2) return;
+    const g = gorusmeYukle();
+    g.proje = eleman("gorusme-proje").value.trim().slice(0, 200);
+    g.turlar.push({rol: "kullanici", metin, zaman: Date.now()});
+    gorusmeKaydet(g); gorusmeCiz();
+    eleman("gorusme-mesaj").value = "";
+    githubKilit(true); eleman("gorusme-gonder").disabled = true;
+    const bas = Date.now();
+    try {
+        const belirtec = githubBelirteci();
+        const gecmis = g.turlar.slice(-11, -1).map(t => ({rol: t.rol, metin: t.rol === "ajans" ? (t.veri?.ozet || t.metin || "") : t.metin}));
+        const paket = await istekPaketi({kip: "gorusme", mesaj: metin, gecmis, proje: g.proje}, belirtec, null);
+        const cevap = await github("/workflows/gorusme.yml/dispatches", belirtec, {ref: "main", inputs: {paket}});
+        const numara = String((await cevap.json().catch(() => ({}))).workflow_run_id || "");
+        if (!calistirmaKodu.test(numara)) throw new Error("Çalıştırma numarası alınamadı.");
+        const {v, sure} = await gorusmeYaniti(numara, belirtec, bas);
+        const g2 = gorusmeYukle();
+        g2.turlar.push({rol: "ajans", metin: v.ozet || "", veri: v, sure, zaman: Date.now()});
+        gorusmeKaydet(g2); gorusmeCiz();
+        eleman("gorusme-bilgi").textContent = "İlk yanıt " + sure + " sn. " + ({derin_arastirma: "Öneri: derin araştırma.", urun_uret: "Öneri: ürün üretimi.", teklif_hazirla: "Öneri: teklif hazırla."}[v.sonraki_adim] || "");
+        konus(v.yanit);
+    } catch (hata) {
+        eleman("gorusme-bilgi").textContent = hata.message || "Görüşme yanıtı alınamadı.";
+    } finally {
+        githubKilit(false); eleman("gorusme-gonder").disabled = false;
+    }
+}
+function gorusmeOzeti() {
+    const g = gorusmeYukle();
+    return [g.proje ? "Proje: " + g.proje : "", ...g.turlar.map(t => (t.rol === "kullanici" ? "Müşteri/kullanıcı: " : "Ajans özeti: ") + (t.rol === "ajans" ? (t.veri?.ozet || "") : t.metin))]
+        .filter(Boolean).join("\n").slice(0, 1400);
+}
+eleman("gorusme-gonder").addEventListener("click", gorusmeGonder);
+eleman("gorusme-arastir").addEventListener("click", () => {   // onayla derin araştırma: ana komut alanına bağlamla aktar
+    metinKutusu.value = "Bu görüşmedeki ihtiyaç için kaynaklı derin araştırma yap (rakipler, fiyatlar, çözümler):\n" + gorusmeOzeti();
+    metinKutusu.dispatchEvent(new Event("input")); gezin("yeni");
+});
+eleman("gorusme-uret").addEventListener("click", () => {      // onayla ürün üretimi: Ürün üret ekranına bağlamla aktar
+    eleman("uretim-talep").value = gorusmeOzeti().slice(0, 1500); gezin("urun-uret");
+});
+eleman("gorusme-yeni").addEventListener("click", () => { localStorage.removeItem(GORUSME_ANAHTAR); gorusmeCiz(); eleman("gorusme-bilgi").textContent = "Yeni görüşme başladı."; });
+eleman("gorusme-mikrofon").addEventListener("click", () => {   // ana mikrofonu bu alana yönlendir
+    if (!tanima) { eleman("gorusme-mesaj").focus(); return; }
+    const k = new tanima(); k.lang = "tr-TR"; k.interimResults = true; const once = eleman("gorusme-mesaj").value; let kesin = "";
+    k.onresult = o => { let ara = ""; for (let i = o.resultIndex; i < o.results.length; i++) { const p = o.results[i][0].transcript; if (o.results[i].isFinal) kesin += " " + p; else ara += p; }
+        eleman("gorusme-mesaj").value = [once, kesin.trim(), ara].filter(Boolean).join(" "); };
+    k.onerror = o => { eleman("gorusme-bilgi").textContent = SES_HATA[o.error] || ("Ses hatası: " + o.error); };
+    k.start(); eleman("gorusme-bilgi").textContent = "Dinliyorum…";
+});
+gorusmeCiz();
