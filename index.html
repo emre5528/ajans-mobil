@@ -99,6 +99,11 @@
 </section>
 <section data-ekran="ayarlar" hidden>
 <a class="geri" href="#ana">‹ Ajans paneli</a><h1>Ayarlar</h1>
+<div class="panel" id="ses-ayarlari"><h2>Ses</h2>
+<label class="onay-satir"><input type="checkbox" id="sesli-yanit" data-testid="sesli-yanit"> Sesli yanıt (durum ve sonuçları Türkçe okur)</label>
+<p class="yardim">Sesli komutlar: “durum”, “son üretim”, “başlat”, “temizle”, “sesli yanıtı aç/kapat”. Diğer konuşmalar talimat olarak yazılır; ses kaydı saklanmaz.</p>
+<button type="button" id="ses-testi" class="ikincil" data-testid="ses-testi">Ses testi</button>
+<pre id="ses-testi-sonuc" class="yardim" aria-live="polite" style="white-space:pre-wrap"></pre></div>
 <div class="panel" id="github-ayarlari"><h2>Cihaz oturumu</h2>
 <p id="oturum-durum" class="yardim" aria-live="polite"></p>
 <label for="github-token">GitHub erişim belirteci (yalnızca ilk bağlantıda)</label><input id="github-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">

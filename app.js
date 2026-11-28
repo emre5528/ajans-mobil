@@ -731,44 +731,6 @@ const metinKutusu = eleman("metin");
 metinKutusu.addEventListener("input", () => {
     eleman("karakter").textContent = `${metinKutusu.value.length.toLocaleString("tr-TR")} / 12.000`;
 });
-const tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
-const mikrofon = eleman("mikrofon");
-const mikrofonBilgi = eleman("mikrofon-bilgi");
-if (!tanima) {
-    mikrofon.textContent = "Klavye diktesine geç";
-    mikrofon.addEventListener("click", () => {
-        metinKutusu.focus();
-        mikrofonBilgi.textContent = "Doğrudan mikrofon bu tarayıcıda yok. Klavyedeki mikrofon simgesine dokunun.";
-    });
-} else {
-    let kayit = null;
-    mikrofon.addEventListener("click", () => {
-        if (kayit) return kayit.stop();
-        try {
-            kayit = new tanima();
-            kayit.lang = "tr-TR";
-            kayit.interimResults = false;
-            kayit.onresult = event => {
-                const parcalar = [];
-                for (let i = event.resultIndex; i < event.results.length; i++) {
-                    if (event.results[i].isFinal) parcalar.push(event.results[i][0].transcript);
-                }
-                metinKutusu.value = [metinKutusu.value, parcalar.join(" ")].filter(Boolean).join(" ").slice(0, 12000);
-                metinKutusu.dispatchEvent(new Event("input"));
-            };
-            kayit.onerror = () => {
-                mikrofonBilgi.textContent = "Mikrofon kullanılamadı. iPhone klavye diktesini deneyin.";
-            };
-            kayit.onend = () => { kayit = null; mikrofon.textContent = "Mikrofonla yaz"; };
-            kayit.start();
-            mikrofon.textContent = "Dinlemeyi durdur";
-        } catch {
-            kayit = null;
-            mikrofonBilgi.textContent = "Mikrofon kullanılamadı. iPhone klavye diktesini deneyin.";
-        }
-    });
-}
-
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js?v=3").catch(() => {});
 
 eleman("github-ac").addEventListener("click", async () => {
@@ -1016,3 +978,131 @@ eleman("uretim-baslat").addEventListener("click", async () => {
         eleman("uretim-baslat").disabled = false;
     }
 });
+
+// ---------------- Ses (V2 Aşama 4): Türkçe konuşma tanıma, sesli komut, sesli yanıt, tanılama ----------------
+// Konuşma tarayıcının yerleşik tanıyıcısıyla (iOS'ta Apple, Chrome'da Google) metne çevrilir; ses kaydı SAKLANMAZ.
+const tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mikrofon = eleman("mikrofon");
+const mikrofonBilgi = eleman("mikrofon-bilgi");
+const SES_HATA = {
+    "not-allowed": "Mikrofon izni verilmedi. Ayarlar → Safari → Mikrofon (veya bu sitenin izinleri) bölümünden izin verin.",
+    "service-not-allowed": "iOS bu görünümde konuşma tanımaya izin vermiyor (ana ekrandan açılan uygulamada sık görülür). Paneli Safari'de açın veya klavyedeki mikrofonu kullanın.",
+    "audio-capture": "Mikrofon bulunamadı ya da başka bir uygulama kullanıyor.",
+    "network": "Konuşma tanıma için internet bağlantısı gerekli.",
+    "no-speech": "Ses algılanmadı. Mikrofona yakın konuşup tekrar deneyin.",
+    "aborted": "Dinleme durduruldu.",
+    "language-not-supported": "Türkçe konuşma tanıma bu cihazda desteklenmiyor. Ayarlar → Genel → Klavye → Dikte dilini kontrol edin."
+};
+function bagimsizMi() { return window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true; }
+function sesliYanitAcik() { return localStorage.getItem("ajans-sesli-yanit") === "1"; }
+function konus(metin) {   // sesli yanıt (tr-TR); kapalıysa sessiz
+    if (!sesliYanitAcik() || !("speechSynthesis" in window) || !metin) return false;
+    speechSynthesis.cancel();
+    const s = new SpeechSynthesisUtterance(String(metin).slice(0, 600));
+    s.lang = "tr-TR";
+    const ses = speechSynthesis.getVoices().find(v => /^tr(-|_|$)/i.test(v.lang));
+    if (ses) s.voice = ses;
+    s.rate = 1.02;
+    speechSynthesis.speak(s);
+    return true;
+}
+// Sesli komutlar: kısa, yerel yorum; diğer her şey talimat metnine yazılır (bağlam korunur, gönderim kullanıcıda)
+function sesliKomut(metin) {
+    const k = metin.toLocaleLowerCase("tr").replace(/[.!?]/g, "").trim();
+    if (/^(durum|son durum|görev durumu|son üretim|üretim durumu)\b/.test(k)) {
+        const son = uretimKayitlari()[0];
+        if (!son) { konus("Henüz üretim görevi yok."); return "Henüz üretim görevi yok."; }
+        uretimDurumuOku(son.kod).then(d => {
+            const m = d ? `${d.urun?.ad || son.kod}: ${DURUM_AD[d.durum] || d.durum}. ` + (d.hata ? "Durduğu yer: " + d.hata : d.url ? "Bağlantı hazır." : "")
+                : `${son.kod} için durum kaydı henüz yok; görev çalışıyor olabilir.`;
+            mikrofonBilgi.textContent = m;
+            konus(m);
+        });
+        return "Son üretimin durumu okunuyor…";
+    }
+    if (/^(gönder|başlat|görevi başlat)$/.test(k)) { eleman("talep-gonder").click(); konus("Görev gönderiliyor."); return "Görev gönderiliyor."; }
+    if (/^(temizle|sil)$/.test(k)) { metinKutusu.value = ""; metinKutusu.dispatchEvent(new Event("input")); return "Metin temizlendi."; }
+    if (/^(sesli yanıtı (aç|kapat))$/.test(k)) {
+        localStorage.setItem("ajans-sesli-yanit", k.endsWith("aç") ? "1" : "0");
+        return "Sesli yanıt " + (k.endsWith("aç") ? "açıldı." : "kapatıldı.");
+    }
+    return null;
+}
+if (!tanima) {
+    mikrofon.textContent = "Klavye diktesine geç";
+    mikrofon.addEventListener("click", () => {
+        metinKutusu.focus();
+        mikrofonBilgi.textContent = "Bu tarayıcıda doğrudan konuşma tanıma yok. Klavyedeki mikrofon simgesine dokunun.";
+    });
+} else {
+    let kayit = null, sonHata = "";
+    mikrofon.addEventListener("click", () => {
+        if (kayit) { kayit.stop(); return; }
+        const once = metinKutusu.value;
+        let kesin = "";
+        sonHata = "";
+        try {
+            kayit = new tanima();
+            kayit.lang = "tr-TR";
+            kayit.interimResults = true;      // konuşurken canlı yazı
+            kayit.continuous = true;          // duraklamalarda kesilmesin; ikinci dokunuşla durur
+            kayit.maxAlternatives = 1;
+            kayit.onstart = () => { mikrofon.textContent = "Dinliyorum… (durdurmak için dokunun)"; mikrofon.setAttribute("aria-pressed", "true"); mikrofonBilgi.textContent = "Konuşun; yazıya dökülüyor."; };
+            kayit.onresult = olay => {
+                let ara = "";
+                for (let i = olay.resultIndex; i < olay.results.length; i++) {
+                    const p = olay.results[i][0].transcript;
+                    if (olay.results[i].isFinal) kesin += (kesin ? " " : "") + p.trim(); else ara += p;
+                }
+                metinKutusu.value = [once, kesin, ara].filter(Boolean).join(" ").slice(0, 12000);
+                metinKutusu.dispatchEvent(new Event("input"));
+            };
+            kayit.onerror = olay => {
+                sonHata = olay.error || "bilinmeyen";
+                localStorage.setItem("ajans-ses-son-hata", sonHata + " · " + new Date().toISOString());
+                mikrofonBilgi.textContent = (SES_HATA[sonHata] || "Konuşma tanıma hatası: " + sonHata + ". Klavye diktesini deneyin.")
+                    + (sonHata === "service-not-allowed" && bagimsizMi() ? " (Şu an ana ekran uygulamasındasınız.)" : "");
+            };
+            kayit.onend = () => {
+                kayit = null;
+                mikrofon.textContent = "Mikrofonla yaz";
+                mikrofon.setAttribute("aria-pressed", "false");
+                if (!sonHata && kesin) {
+                    const komut = sesliKomut(kesin);
+                    if (komut) { metinKutusu.value = once; metinKutusu.dispatchEvent(new Event("input")); mikrofonBilgi.textContent = komut; }
+                    else { mikrofonBilgi.textContent = "Yazıya döküldü. Kontrol edip Başlat'a dokunun ya da \"başlat\" deyin."; konus("Anladım. Göndermek için başlat deyin."); }
+                } else if (!sonHata) {
+                    mikrofonBilgi.textContent = SES_HATA["no-speech"];
+                }
+            };
+            kayit.start();
+        } catch (hata) {
+            kayit = null;
+            mikrofonBilgi.textContent = "Konuşma tanıma başlatılamadı (" + (hata?.name || "hata") + "). Klavye diktesini deneyin.";
+        }
+    });
+}
+// Ses testi (Ayarlar): cihazın gerçek yeteneklerini gösterir; gerçek cihaz kabul testi için
+async function sesTesti() {
+    const kutu = eleman("ses-testi-sonuc");
+    const satir = [
+        "Konuşma tanıma API: " + (tanima ? "var" : "YOK"),
+        "Görünüm: " + (bagimsizMi() ? "ana ekran uygulaması (PWA)" : "tarayıcı sekmesi"),
+        "Güvenli bağlam (HTTPS): " + (window.isSecureContext ? "evet" : "HAYIR"),
+        "Sesli yanıt (speechSynthesis): " + ("speechSynthesis" in window ? "var" : "YOK"),
+        "Türkçe ses: " + (("speechSynthesis" in window && speechSynthesis.getVoices().some(v => /^tr/i.test(v.lang))) ? "var" : "bulunamadı (sistem sesi kullanılır)"),
+        "Son tanıma hatası: " + (localStorage.getItem("ajans-ses-son-hata") || "yok")];
+    try {
+        const izin = await navigator.permissions?.query({name: "microphone"});
+        if (izin) satir.push("Mikrofon izni: " + izin.state);
+    } catch { satir.push("Mikrofon izni: tarayıcı sorgulamaya izin vermiyor"); }
+    kutu.textContent = satir.join("\n");
+    const eskisi = localStorage.getItem("ajans-sesli-yanit");
+    localStorage.setItem("ajans-sesli-yanit", "1");
+    konus("Ses testi. Türkçe sesli yanıt çalışıyor.");
+    if (eskisi !== null) localStorage.setItem("ajans-sesli-yanit", eskisi); else localStorage.removeItem("ajans-sesli-yanit");
+}
+eleman("ses-testi").addEventListener("click", sesTesti);
+const sesliKutu = eleman("sesli-yanit");
+sesliKutu.checked = sesliYanitAcik();
+sesliKutu.addEventListener("change", () => localStorage.setItem("ajans-sesli-yanit", sesliKutu.checked ? "1" : "0"));
