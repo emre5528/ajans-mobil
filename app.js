@@ -1236,13 +1236,62 @@ eleman("gorusme-uret").addEventListener("click", () => {      // onayla ürün �
     eleman("uretim-talep").value = gorusmeOzeti().slice(0, 1500); gezin("urun-uret");
 });
 eleman("gorusme-yeni").addEventListener("click", () => { localStorage.removeItem(GORUSME_ANAHTAR); gorusmeCiz(); eleman("gorusme-bilgi").textContent = "Yeni görüşme başladı."; });
-eleman("gorusme-mikrofon").addEventListener("click", () => {   // ana mikrofonu bu alana yönlendir
-    if (!tanima) { eleman("gorusme-mesaj").focus(); return; }
-    const k = new tanima(); k.lang = "tr-TR"; k.interimResults = true; const once = eleman("gorusme-mesaj").value; let kesin = "";
-    k.onresult = o => { let ara = ""; for (let i = o.resultIndex; i < o.results.length; i++) { const p = o.results[i][0].transcript; if (o.results[i].isFinal) kesin += " " + p; else ara += p; }
-        eleman("gorusme-mesaj").value = [once, kesin.trim(), ara].filter(Boolean).join(" "); };
-    k.onerror = o => { eleman("gorusme-bilgi").textContent = SES_HATA[o.error] || ("Ses hatası: " + o.error); };
-    k.start(); eleman("gorusme-bilgi").textContent = "Dinliyorum…";
+// Görüşme diktesi: tek oturum, duraklamalarda metni koru, kullanıcı bitirmeden analiz yok.
+let gorusmeDinleme = null;
+const gorusmeMikrofon = eleman("gorusme-mikrofon");
+const gorusmeMesaj = eleman("gorusme-mesaj");
+const gorusmeBilgi = eleman("gorusme-bilgi");
+gorusmeMikrofon.setAttribute("aria-pressed", "false");
+gorusmeMikrofon.addEventListener("click", () => {
+    if (gorusmeDinleme) {
+        gorusmeDinleme.durduruldu = true;
+        try { gorusmeDinleme.k.stop(); } catch { gorusmeDinleme.k.abort(); }
+        return;
+    }
+    if (!tanima) { gorusmeMesaj.focus(); gorusmeBilgi.textContent = "Klavyedeki mikrofonla dikte edebilirsiniz."; return; }
+    if (window.speechSynthesis?.speaking) window.speechSynthesis.cancel();
+    const d = {k: new tanima(), once: gorusmeMesaj.value.trim(), parcalar: [], durduruldu: false, hata: false};
+    gorusmeDinleme = d;
+    d.k.lang = "tr-TR";
+    d.k.continuous = true;
+    d.k.interimResults = true;
+    d.k.maxAlternatives = 1;
+    const goster = () => { gorusmeMesaj.value = [d.once, ...d.parcalar].filter(Boolean).join(" ").slice(0, 4000); };
+    const bitir = () => {
+        if (gorusmeDinleme !== d) return;
+        gorusmeDinleme = null;
+        gorusmeMikrofon.textContent = "🎙 Konuş";
+        gorusmeMikrofon.setAttribute("aria-pressed", "false");
+        eleman("gorusme-gonder").disabled = false;
+        eleman("gorusme-yeni").disabled = false;
+    };
+    d.k.onstart = () => {
+        gorusmeBilgi.textContent = "Dinliyorum… Bitirince mikrofon düğmesine tekrar dokunun.";
+    };
+    d.k.onresult = o => {
+        if (gorusmeDinleme !== d) return;
+        d.parcalar = Array.from(o.results, r => String(r[0]?.transcript || "").trim());
+        goster();
+    };
+    d.k.onerror = o => {
+        if (gorusmeDinleme !== d) return;
+        d.hata = true;
+        gorusmeBilgi.textContent = (SES_HATA[o.error] || ("Ses hatası: " + o.error)) + " Metin korundu; devam etmek için Konuş düğmesine dokunun.";
+        bitir();
+    };
+    d.k.onend = () => {
+        if (gorusmeDinleme !== d) return;
+        bitir();
+        if (!d.hata) gorusmeBilgi.textContent = d.durduruldu
+            ? "Dinleme bitti. Metni kontrol edip Analiz et düğmesine basın."
+            : "Tarayıcı dinlemeyi bitirdi. Metin korundu; devam etmek için Konuş düğmesine tekrar dokunun.";
+    };
+    gorusmeMikrofon.textContent = "⏹ Dinlemeyi bitir";
+    gorusmeMikrofon.setAttribute("aria-pressed", "true");
+    eleman("gorusme-gonder").disabled = true;
+    eleman("gorusme-yeni").disabled = true;
+    gorusmeBilgi.textContent = "Mikrofon açılıyor…";
+    try { d.k.start(); } catch (e) { bitir(); gorusmeBilgi.textContent = "Mikrofon başlatılamadı. Tekrar dokunun veya klavye diktesini kullanın."; }
 });
 gorusmeCiz();
 
