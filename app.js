@@ -1007,16 +1007,36 @@ const SES_HATA = {
 };
 function bagimsizMi() { return window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true; }
 function sesliYanitAcik() { return localStorage.getItem("ajans-sesli-yanit") === "1"; }
-function konus(metin) {   // sesli yanıt (tr-TR); kapalıysa sessiz
-    if (!sesliYanitAcik() || !("speechSynthesis" in window) || !metin) return false;
-    speechSynthesis.cancel();
-    const s = new SpeechSynthesisUtterance(String(metin).slice(0, 600));
-    s.lang = "tr-TR";
-    const ses = speechSynthesis.getVoices().find(v => /^tr(-|_|$)/i.test(v.lang));
-    if (ses) s.voice = ses;
-    s.rate = 1.02;
-    speechSynthesis.speak(s);
-    return true;
+let aktifSes = null;
+function konus(metin, secenek = {}) {   // test çağrısı doğrudan kullanıcı dokunuşundan gelir
+    if ((!secenek.test && !sesliYanitAcik()) || !("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window) || !metin) return false;
+    const motor = window.speechSynthesis;
+    const bildir = secenek.bildir || (() => {});
+    try {
+        // Boş motoru iptal etmek iOS'ta sonraki konuşmayı kesebilir.
+        if (motor.speaking || motor.pending) motor.cancel();
+        const s = new SpeechSynthesisUtterance(String(metin).slice(0, 600));
+        s.lang = "tr-TR";
+        const ses = motor.getVoices().find(v => /^tr(-|_|$)/i.test(v.lang));
+        if (ses) s.voice = ses;
+        s.rate = 1.02;
+        s.volume = 1;
+        aktifSes = s; // Safari için nesneyi olaylar tamamlanana kadar tut.
+        let basladi = false, bitti = false;
+        const sure = setTimeout(() => {
+            if (!basladi && !bitti) bildir("Ses başlatılmadı. Medya sesini ve ses çıkışını kontrol edip yeniden dokunun.");
+        }, 5000);
+        const tamam = () => { bitti = true; clearTimeout(sure); if (aktifSes === s) aktifSes = null; };
+        s.onstart = () => { basladi = true; clearTimeout(sure); bildir("Ses oynatılıyor."); };
+        s.onend = () => { tamam(); bildir("Ses motoru tamamlandı. Sesi duyup duymadığınızı kontrol edin."); };
+        s.onerror = e => { tamam(); bildir("Ses hatası: " + String(e.error || "bilinmiyor")); };
+        if (motor.paused) motor.resume();
+        motor.speak(s);
+        return true;
+    } catch (e) {
+        bildir("Ses başlatılamadı: " + String(e.message || "bilinmiyor"));
+        return false;
+    }
 }
 // Sesli komutlar: kısa, yerel yorum; diğer her şey talimat metnine yazılır (bağlam korunur, gönderim kullanıcıda)
 function sesliKomut(metin) {
@@ -1103,6 +1123,7 @@ if (!tanima) {
 // Ses testi (Ayarlar): cihazın gerçek yeteneklerini gösterir; gerçek cihaz kabul testi için
 async function sesTesti() {
     const kutu = eleman("ses-testi-sonuc");
+    let oynatma = "Ses başlatılıyor…";
     const satir = [
         "Konuşma tanıma API: " + (tanima ? "var" : "YOK"),
         "Görünüm: " + (bagimsizMi() ? "ana ekran uygulaması (PWA)" : "tarayıcı sekmesi"),
@@ -1110,15 +1131,16 @@ async function sesTesti() {
         "Sesli yanıt (speechSynthesis): " + ("speechSynthesis" in window ? "var" : "YOK"),
         "Türkçe ses: " + (("speechSynthesis" in window && speechSynthesis.getVoices().some(v => /^tr/i.test(v.lang))) ? "var" : "bulunamadı (sistem sesi kullanılır)"),
         "Son tanıma hatası: " + (localStorage.getItem("ajans-ses-son-hata") || "yok")];
+    const goster = () => { kutu.textContent = [...satir, oynatma].join("\n"); };
+    // iOS kullanıcı etkileşimi korunmalı: herhangi bir await'ten önce speak çağrılır.
+    if (!konus("Merhaba. Bu bir Türkçe sesli yanıt testidir.", {test: true, bildir: m => { oynatma = m; goster(); }}))
+        oynatma = "Ses başlatılamadı; tarayıcı desteğini kontrol edin.";
+    goster();
     try {
         const izin = await navigator.permissions?.query({name: "microphone"});
         if (izin) satir.push("Mikrofon izni: " + izin.state);
     } catch { satir.push("Mikrofon izni: tarayıcı sorgulamaya izin vermiyor"); }
-    kutu.textContent = satir.join("\n");
-    const eskisi = localStorage.getItem("ajans-sesli-yanit");
-    localStorage.setItem("ajans-sesli-yanit", "1");
-    konus("Ses testi. Türkçe sesli yanıt çalışıyor.");
-    if (eskisi !== null) localStorage.setItem("ajans-sesli-yanit", eskisi); else localStorage.removeItem("ajans-sesli-yanit");
+    goster();
 }
 eleman("ses-testi").addEventListener("click", sesTesti);
 const sesliKutu = eleman("sesli-yanit");
