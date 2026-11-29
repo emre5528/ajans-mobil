@@ -773,9 +773,10 @@ for (const id of ["talep", "devam"]) {
         eleman("kod").value = "";
         try {
             const istek = Object.fromEntries(new FormData(event.currentTarget));
-            if (id === "talep" && oturumBelirteci) {   // tek komut alanı: yönetim komutları yerelde yorumlanır
+            if (id === "talep") {   // salt okunur sorgular oturum olmasa da araştırmaya düşmez
                 const y = komutYorumla(istek.metin || istek.talep || "");
-                const sonuc = y.tur === "genel" ? null : await komutCalistir(y, githubBelirteci());
+                const sonuc = y.tur === "sistem-durumu" ? await sistemDurumu(oturumBelirteci || eleman("github-token").value.trim())
+                    : y.tur === "genel" || !oturumBelirteci ? null : await komutCalistir(y, githubBelirteci());
                 if (sonuc) { durum.textContent = sonuc; konus(sonuc); return; }
             }
             if (id === "talep") {
@@ -1019,6 +1020,12 @@ function konus(metin) {   // sesli yanıt (tr-TR); kapalıysa sessiz
 }
 // Sesli komutlar: kısa, yerel yorum; diğer her şey talimat metnine yazılır (bağlam korunur, gönderim kullanıcıda)
 function sesliKomut(metin) {
+    if (sistemSorgusu(metin)) {
+        sistemDurumu(oturumBelirteci || eleman("github-token").value.trim()).then(m => {
+            mikrofonBilgi.textContent = m; eleman("durum").textContent = m; konus(m);
+        });
+        return "Sistem durumu okunuyor…";
+    }
     const k = metin.toLocaleLowerCase("tr").replace(/[.!?]/g, "").trim();
     if (/^(durum|son durum|görev durumu|son üretim|üretim durumu)\b/.test(k)) {
         const son = uretimKayitlari()[0];
@@ -1220,9 +1227,30 @@ gorusmeCiz();
 // ---------------- Tam mobil yönetim (V2 Aşama 7): tek komut alanı → doğru bulut akışı ----------------
 // Yerel, açıklanabilir yorum: "durdur", "devam et", "revize et: …", site/ürün üretimi, uygulama/yazılım; diğerleri genel görev.
 // Maliyetli veya yayın yapan işlemler (üretim, revizyon, uygulama) onay ister; durum/iptal anında.
+// Salt okunur yönetim sorgusu: araştırma/üretim kuyruğuna gönderilmez.
+function sistemSorgusu(metin) {
+    const k = String(metin || "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/\s+/g, " ").trim();
+    return /^(?:sistem(?:in)? durumu(?:nu)?(?:$|[\s.!?,:])|hangi yapay zekalara erisebiliyorsun(?:$|[\s.!?,:])|yapay zeka(?:larin)? baglanti(?:lari)? durum(?:u|unu|larini)(?:$|[\s.!?,:])|kota durumu(?:nu)?(?:$|[\s.!?,:]))/.test(k);
+}
+async function sistemDurumu(belirtec) {
+    const bilinmeyen = "Claude, Gemini ve Codex canlı bağlantıları/kotaları bu sorguda ölçülmedi; durumları doğrulanmadı.";
+    if (!belirtec) return "GitHub: cihaz bağlı değil. " + bilinmeyen + " Yeni görev başlatılmadı.";
+    try {
+        const veri = await (await github("/runs?per_page=10", belirtec)).json();
+        if (!Array.isArray(veri.workflow_runs)) throw new Error("Geçersiz durum verisi");
+        const aktif = veri.workflow_runs.filter(r => ["queued", "in_progress", "waiting", "pending", "requested"].includes(r.status)).length;
+        const son = veri.workflow_runs[0];
+        return "GitHub: erişim doğrulandı. Son " + veri.workflow_runs.length + " çalıştırmada " + aktif + " aktif/bekleyen görev."
+            + (son ? " Son çalıştırma: " + String(son.status || "bilinmiyor") + (son.conclusion ? " / " + String(son.conclusion) : "") + "." : "")
+            + " " + bilinmeyen + " Yeni görev başlatılmadı.";
+    } catch {
+        return "GitHub: erişim doğrulanamadı. " + bilinmeyen + " Yeni görev başlatılmadı.";
+    }
+}
 function komutYorumla(metin) {
     const k = String(metin || "").toLocaleLowerCase("tr").trim();
     const kisa = k.replace(/[.!?]/g, "").trim();
+    if (sistemSorgusu(metin)) return {tur: "sistem-durumu"};
     if (/^(durdur|iptal( et)?|üretimi durdur|görevi durdur|son üretimi durdur)$/.test(kisa)) return {tur: "durdur"};
     if (/^(devam( et)?|kaldığı yerden devam( et)?|üretime devam( et)?|şimdi dene)$/.test(kisa)) return {tur: "devam"};
     if (/^(durum|son durum|görev durumu|son üretim|üretim durumu)$/.test(kisa)) return {tur: "durum"};
