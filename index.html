@@ -23,6 +23,8 @@
 <a class="kart" href="#musteri-bul"><span class="simge">⌕</span><strong>Müşteri Bul</strong><span>Sektöre göre fırsat araştır</span></a>
 <a class="kart" href="#musteriler"><span class="simge">▤</span><strong>Müşterilerim</strong><span>Müşteri dosyaları ve geçmiş</span></a>
 <a class="kart" href="#devam-eden"><span class="simge">◷</span><strong>Devam eden işler</strong><span>Görev durumu ve sonraki adımlar</span></a>
+<a class="kart" href="#gorusme" data-testid="kart-gorusme"><span class="simge">☏</span><strong>Müşteri görüşmesi</strong><span>Sahada hızlı analiz ve fiyat</span></a>
+<a class="kart" href="#urun-uret" data-testid="kart-urun-uret"><span class="simge">✦</span><strong>Ürün üret</strong><span>Bulutta tasarla, denetle, yayımla</span></a>
 <a class="kart" href="#teslimatlar"><span class="simge">↗</span><strong>Teslimatlar</strong><span>Ürün bağlantıları · tarayıcıda açılır</span></a>
 <a class="kart" href="#tamamlanan"><span class="simge">✓</span><strong>Tamamlanan projeler</strong><span>Web siteleri, demolar ve sunumlar</span></a>
 <a class="kart" href="#firsatlar"><span class="simge">↗</span><strong>Satış Fırsatları</strong><span>Adaylar ve ticari araştırmalar</span></a>
@@ -73,6 +75,28 @@
 <a class="geri" href="#ana">‹ Ajans paneli</a><div class="baslik-satir"><h1>Ajans raporları</h1><button type="button" class="ikincil esitle">Yenile</button></div>
 <div id="raporlar" class="kartlar"></div>
 </section>
+<section data-ekran="gorusme" hidden>
+<a class="geri" href="#ana">‹ Ana sayfa</a><h1>Müşteri görüşmesi</h1>
+<p class="aciklama">Müşterinin yanında problemi anlatın; ilk analiz, sorular, çözümler ve TAHMİNİ fiyat kısa sürede gelir. Konuşma yalnızca bu cihazda tutulur. Derin araştırma ve ürün üretimi ayrıca onayla başlar.</p>
+<label for="gorusme-proje">Proje / müşteri etiketi (isteğe bağlı, kişisel veri yazmayın)</label><input id="gorusme-proje" maxlength="200" data-testid="gorusme-proje">
+<div id="gorusme-akis" class="liste gorusme-akis" aria-live="polite" data-testid="gorusme-akis"></div>
+<label for="gorusme-mesaj">Mesaj</label><textarea id="gorusme-mesaj" rows="3" maxlength="4000" data-testid="gorusme-mesaj" placeholder="Örn. Otel sahibi: oda temizliği gecikiyor, misafir şikâyeti artıyor."></textarea>
+<div class="satir"><button type="button" id="gorusme-mikrofon" class="ikincil">🎙 Konuş</button><button type="button" id="gorusme-gonder" data-testid="gorusme-gonder">Analiz et</button></div>
+<p id="gorusme-bilgi" class="yardim" aria-live="polite"></p>
+<div class="satir"><button type="button" id="gorusme-arastir" class="ikincil">Derin araştırma başlat</button><button type="button" id="gorusme-uret" class="ikincil">Ürün üret</button><button type="button" id="gorusme-yeni" class="ikincil">Yeni görüşme</button></div>
+</section>
+<section data-ekran="urun-uret" hidden>
+<a class="geri" href="#ana">‹ Ana sayfa</a><h1>Ürün üret</h1>
+<p class="aciklama">Kurgusal bir örnek işletme için premium web ürünü bulutta üretilir: araştırma (Gemini), tasarım ve kod (Claude), kalite ve görsel inceleme, bağımsız teknik inceleme, testler ve yayın. Bilgisayarınız kapalıyken çalışır, 30–90 dakika sürebilir. Yayımlanan ürün <strong>DEMO · kurgusal · statik prototiptir</strong>; gerçek işletme bilgisi yazmayın (gerçek müşteri çalışmaları özel akışta kalır).</p>
+<label for="uretim-talep">Ne üretelim?</label>
+<textarea id="uretim-talep" rows="4" maxlength="1500" placeholder="Örn. Kadıköy'de üçüncü nesil kahve dükkânı için menü, sipariş ve etkinlik takvimi olan site" data-testid="uretim-talep"></textarea>
+<label for="uretim-sektor">Sektör (isteğe bağlı)</label>
+<select id="uretim-sektor" data-testid="uretim-sektor"><option value="">Talebe göre seçilsin</option><option value="otel">Otel</option><option value="restoran">Restoran / kafe</option><option value="klinik">Klinik</option><option value="guzellik">Güzellik salonu</option><option value="spor">Spor stüdyosu</option><option value="emlak">Emlak</option></select>
+<p><button type="button" id="uretim-baslat" data-testid="uretim-baslat">Bulutta üret ve yayımla</button></p>
+<div id="uretim-durum" class="liste" aria-live="polite"></div>
+<h2>Önceki üretimler</h2>
+<div id="uretim-gecmis" class="liste"></div>
+</section>
 <section data-ekran="teslimatlar" hidden>
 <a class="geri" href="#ana">‹ Ana sayfa</a><h1>Teslimatlar</h1>
 <p class="aciklama">Her ürün kendi HTTPS adresinde, Safari veya Chrome’da tam ekran açılır. Bunlar statik etkileşimli prototiplerdir; sunucu gerektiren canlı özellikler her ürünün altında yazar. Gerçek işletmelere ait çalışmalar herkese açık yayımlanmaz, şifreli paket olarak <a href="#tamamlanan">Tamamlanan projeler</a> bölümünde kalır.</p>
@@ -86,6 +110,11 @@
 </section>
 <section data-ekran="ayarlar" hidden>
 <a class="geri" href="#ana">‹ Ajans paneli</a><h1>Ayarlar</h1>
+<div class="panel" id="ses-ayarlari"><h2>Ses</h2>
+<label class="onay-satir"><input type="checkbox" id="sesli-yanit" data-testid="sesli-yanit"> Sesli yanıt (durum ve sonuçları Türkçe okur)</label>
+<p class="yardim">Sesli komutlar: “durum”, “son üretim”, “başlat”, “temizle”, “sesli yanıtı aç/kapat”. Diğer konuşmalar talimat olarak yazılır; ses kaydı saklanmaz.</p>
+<button type="button" id="ses-testi" class="ikincil" data-testid="ses-testi">Ses testi</button>
+<pre id="ses-testi-sonuc" class="yardim" aria-live="polite" style="white-space:pre-wrap"></pre></div>
 <div class="panel" id="github-ayarlari"><h2>Cihaz oturumu</h2>
 <p id="oturum-durum" class="yardim" aria-live="polite"></p>
 <label for="github-token">GitHub erişim belirteci (yalnızca ilk bağlantıda)</label><input id="github-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
