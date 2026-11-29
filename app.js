@@ -855,7 +855,7 @@ eleman("teslim-yenile").addEventListener("click", teslimatlariYukle);
 // Ürün üret (Issue #9): bulut üretim zinciri. Talep cihaz zarfıyla şifrelenir; ilerleme GitHub adımlarından,
 // sonuç ajans-urunler/durum/<kod>.json'dan (kişisel veri içermez) okunur.
 const URETIM_DURUM = "https://emre5528.github.io/ajans-urunler/durum/";
-const ASAMA_AD = {plan: "Plan", arastirma: "Araştırma (Gemini)", iskele: "İskele", fotograf: "Lisanslı fotoğraflar", uretim: "Tasarım ve kod (Claude)",
+const ASAMA_AD = {puan: "Kalite puanı (100)", plan: "Plan", arastirma: "Araştırma (Gemini)", iskele: "İskele", fotograf: "Lisanslı fotoğraflar", uretim: "Tasarım ve kod (Claude)",
     kalite: "Kalite kapısı", gorsel_inceleme: "Görsel inceleme", teknik_inceleme: "Teknik inceleme", senaryo: "Uçtan uca test",
     testler: "Python testleri", imza: "CI imzası", yayin: "Yayın", dogrulama: "Canlı doğrulama"};
 const DURUM_AD = {tamamlandi: "Tamamlandı", basarisiz: "Başarısız", calisiyor: "Çalışıyor", yayin_bekliyor: "Yayın bekliyor", beklemede: "Kuyrukta (limit/erişim)"};
@@ -896,6 +896,12 @@ function uretimCiz(kutu, d, adimlar) {
         k.textContent = "Kuyrukta: " + String(d.neden || "model limiti") + (d.yeniden_deneme ? " · yeniden deneme: " + new Date(d.yeniden_deneme).toLocaleString("tr-TR") : "")
             + " · " + String(d.deneme || 1) + ". deneme. Kaldığı aşamadan otomatik devam eder.";
         baslik.append(k);
+    }
+    if (Number.isFinite(d?.kalite_puan)) {   // 100 puanlık kalite puanı (hedef 90)
+        const q = document.createElement("p");
+        q.dataset.testid = "uretim-puan";
+        q.textContent = "Kalite puanı: " + d.kalite_puan + "/100 (hedef 90)";
+        baslik.append(q);
     }
     if (d?.olcum) {   // kullanım ölçümü (sır içermez; abonelik kullanımı faturalanmaz)
         const o = document.createElement("small");
