@@ -178,12 +178,12 @@ async function zipPaketiOku(baytlar) {
     const adBoyutu = u16(merkez + 28);
     const yerel = u32(merkez + 42);
     if (bayrak & ~0x080e || ![0, 8].includes(yontem) || u16(merkez + 34) ||
-        boyut < 45 || boyut > paketSiniri || sikisik < 1 || sikisik > zipSiniri ||
+        boyut < 1 || boyut > paketSiniri || sikisik < 1 || sikisik > zipSiniri ||
         46 + adBoyutu + u16(merkez + 30) + u16(merkez + 32) !== merkezBoyut ||
         yerel + 30 > merkez || u32(yerel) !== 0x04034b50) throw hata();
 
     const ad = decoder.decode(baytlar.subarray(merkez + 46, merkez + 46 + adBoyutu));
-    if (!["ajans-sunum.ajans", "ajans-durum.ajans", "ajans-prova.ajans", "ajans-anahtar.txt", "ajans-gorusme.ajans"].includes(ad) ||
+    if (!["ajans-sunum.ajans", "ajans-durum.ajans", "ajans-prova.ajans", "ajans-anahtar.txt", "ajans-gorusme.ajans", "sonuc.json", "uygulama-durum.json"].includes(ad) ||
         u16(yerel + 6) !== bayrak || u16(yerel + 8) !== yontem ||
         u16(yerel + 26) !== adBoyutu || yerel + 30 + adBoyutu > merkez ||
         decoder.decode(baytlar.subarray(yerel + 30, yerel + 30 + adBoyutu)) !== ad) throw hata();
@@ -731,7 +731,7 @@ const metinKutusu = eleman("metin");
 metinKutusu.addEventListener("input", () => {
     eleman("karakter").textContent = `${metinKutusu.value.length.toLocaleString("tr-TR")} / 12.000`;
 });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js?v=3").catch(() => {});
+Promise.resolve().then(() => navigator.serviceWorker?.register("sw.js?v=4")).catch(() => {});
 
 eleman("github-ac").addEventListener("click", async () => {
     if (githubIslemSuruyor) return;
@@ -859,7 +859,7 @@ const URETIM_DURUM = "https://emre5528.github.io/ajans-urunler/durum/";
 const ASAMA_AD = {puan: "Kalite puanı (100)", plan: "Plan", arastirma: "Araştırma (Gemini)", iskele: "İskele", fotograf: "Lisanslı fotoğraflar", uretim: "Tasarım ve kod (Claude)",
     kalite: "Kalite kapısı", gorsel_inceleme: "Görsel inceleme", teknik_inceleme: "Teknik inceleme", senaryo: "Uçtan uca test",
     testler: "Python testleri", imza: "CI imzası", yayin: "Yayın", dogrulama: "Canlı doğrulama"};
-const DURUM_AD = {tamamlandi: "Tamamlandı", basarisiz: "Başarısız", calisiyor: "Çalışıyor", yayin_bekliyor: "Yayın bekliyor", beklemede: "Kuyrukta (limit/erişim)"};
+const DURUM_AD = {iptal: "İptal edildi", tamamlandi: "Tamamlandı", basarisiz: "Başarısız", calisiyor: "Çalışıyor", yayin_bekliyor: "Yayın bekliyor", beklemede: "Kuyrukta (limit/erişim)"};
 const ASAMA_DURUM = {tamamlandi: "✓", basarisiz: "✗ başarısız", atlandi: "atlandı", onariliyor: "onarılıyor", calisiyor: "…", beklemede: "⏸ beklemede"};
 function binlik(n) { return new Intl.NumberFormat("tr-TR").format(Math.round(Number(n) || 0)); }
 function uretimKayitlari() { try { return JSON.parse(localStorage.getItem("ajans-uretimler") || "[]"); } catch { return []; } }
@@ -943,7 +943,7 @@ async function uretimIzle(kayit, belirtec) {
         }
         const d = await uretimDurumuOku(kayit.kod);
         uretimCiz(kutu, d, adimlar);
-        if (d && ["tamamlandi", "basarisiz", "beklemede"].includes(d.durum) && (!is || is.status === "completed")) return d;
+        if (d && ["tamamlandi", "basarisiz", "beklemede", "iptal"].includes(d.durum) && (!is || is.status === "completed")) return d;
         if (is && is.status === "completed" && !d) {
             uretimCiz(kutu, {durum: "basarisiz", hata: "Çalıştırma durum kaydı yazmadan bitti (" + is.conclusion + ")"}, adimlar);
             return null;
@@ -1349,18 +1349,30 @@ async function sonUretim() {
 }
 async function komutCalistir(y, belirtec) {
     const durum = eleman("durum");
+    if (y.tur === "durum" && JSON.parse(localStorage.getItem("ajans-son-uygulama") || "null")?.zaman > (uretimKayitlari()[0]?.zaman || 0)) return uygulamaDurumu(belirtec);
     if (y.tur === "durum") { const {son, d} = await sonUretim(); gezin("urun-uret"); uretimCiz(eleman("uretim-durum"), d, null); return (d?.urun?.ad || son.kod) + ": " + (DURUM_AD[d?.durum] || "durum kaydı yok"); }
     if (y.tur === "durdur") {
-        const {son} = await sonUretim();
+        const {son, d} = await sonUretim();
         if (!son.calistirma) throw new Error("Son üretimin çalıştırma numarası yok; GitHub Actions ekranından durdurun.");
         const is = await (await github("/runs/" + son.calistirma, belirtec)).json();
-        if (is.status === "completed") return son.kod + " zaten bitmiş (" + is.conclusion + ").";
+        if (is.status === "completed") {
+            if (d?.durum !== "beklemede" || !calistirmaKodu.test(String(d.calistirma || ""))) {
+                return son.kod + " zaten bitmiş (" + is.conclusion + ").";
+            }
+            await github("/workflows/uretim.yml/dispatches", belirtec,
+                {ref: "main", inputs: {devam_calistirma: String(d.calistirma), iptal: true}});
+            return son.kod + " için kuyruk iptali istendi.";
+        }
         await github("/runs/" + son.calistirma + "/cancel", belirtec, {});
-        return son.kod + " için durdurma isteği gönderildi. Kaydedilmiş aşamalar korunur; 'devam et' yeni bir üretim başlatmaz.";
+        return son.kod + " için durdurma isteği gönderildi. Kesilen çalıştırmanın durumunu GitHub’dan kontrol edin.";
     }
     if (y.tur === "devam") {
         const {son, d} = await sonUretim();
         if (d?.durum !== "beklemede" || !/^\d{1,20}$/.test(String(d.calistirma || ""))) throw new Error("Son üretim beklemede değil (" + (DURUM_AD[d?.durum] || "durum yok") + "); devam edilecek ara kayıt yok.");
+        const yeniden = Date.parse(d.yeniden_deneme);
+        if (Number.isFinite(yeniden) && yeniden > Date.now()) {
+            return "Yeniden deneme zamanı: " + new Date(yeniden).toLocaleString("tr-TR");
+        }
         const cevap = await github("/workflows/uretim.yml/dispatches", belirtec, {ref: "main", inputs: {devam_calistirma: String(d.calistirma)}});
         const numara = String((await cevap.json().catch(() => ({}))).workflow_run_id || "");
         uretimKaydet({...son, calistirma: calistirmaKodu.test(numara) ? numara : son.calistirma, zaman: Date.now()});
@@ -1390,9 +1402,56 @@ async function komutCalistir(y, belirtec) {
         const paket = await istekPaketi({kip: "uygulama", talep: y.talep.slice(0, 1500), kod}, belirtec, null);
         const cevap = await github("/workflows/uygulama.yml/dispatches", belirtec, {ref: "main", inputs: {paket}});
         const numara = String((await cevap.json().catch(() => ({}))).workflow_run_id || "");
-        if (calistirmaKodu.test(numara)) localStorage.setItem("ajans-son-uygulama", JSON.stringify({kod, calistirma: numara, zaman: Date.now()}));
+        localStorage.setItem("ajans-son-uygulama", JSON.stringify({kod, calistirma: numara, zaman: Date.now()}));
+        eleman("uygulama-kontrol").hidden = !calistirmaKodu.test(numara);
+        eleman("uygulama-paket").hidden = true;
         durum.textContent = "Uygulama bulutta geliştiriliyor: kod yazılır, ayrı makinede gerçekten çalıştırılıp test edilir (≥90/100 hedef).";
         return "Uygulama görevi başladı" + (calistirmaKodu.test(numara) ? " (çalıştırma " + numara + ")" : "") + ". Sonuç: GitHub Actions → Ajans Uygulama → 'uygulama' paketi. Barındırma onayınızı bekler.";
     }
     return null;
 }
+
+
+async function uygulamaDurumu(belirtec) {
+    const kayit = JSON.parse(localStorage.getItem("ajans-son-uygulama") || "null");
+    const no = String(kayit?.calistirma || "");
+    const paket = eleman("uygulama-paket");
+    paket.hidden = true;
+    if (!calistirmaKodu.test(no)) throw new Error("Bu cihazda uygulama çalıştırması bulunamadı.");
+    const is = await (await github("/runs/" + no, belirtec)).json();
+    if (is.path?.split("@")[0] !== ".github/workflows/uygulama.yml" || is.event !== "workflow_dispatch") {
+        throw new Error("Çalıştırma Ajans Uygulama’ya ait değil.");
+    }
+    if (is.status !== "completed") {
+        return "Gerçek uygulama · " + (is.status === "in_progress" ? "Çalışıyor" : "Kuyrukta");
+    }
+    const liste = await (await github("/runs/" + no + "/artifacts", belirtec)).json();
+    const bul = ad => liste.artifacts.find(a => a.name === ad && !a.expired && calistirmaKodu.test(String(a.id)));
+    const cikti = bul("uygulama");
+    if (cikti) {
+        paket.href = "https://github.com/emre5528/AI-Dijital-Ajans/actions/runs/" + no + "/artifacts/" + cikti.id;
+        paket.hidden = false;
+    }
+    const ozet = bul("uygulama-durum") || bul("uygulama-kod-durum");
+    if (!ozet) {
+        return is.conclusion === "cancelled" ? "Uygulama iptal edildi." :
+            "Uygulama çalıştırması sona erdi. Doğrulanmış durum paketi bulunamadı (" + is.conclusion + ").";
+    }
+    const d = JSON.parse(decoder.decode(await githubPaketi(await github("/artifacts/" + ozet.id + "/zip", belirtec, null, true))));
+    const durum = {tamamlandi: "Testleri geçti", eksik: "Test kapısını geçemedi", beklemede: "Erişim/kota bekliyor", basarisiz: "Başarısız"};
+    const etiket = is.conclusion === "cancelled" ? "İptal edildi" :
+        (is.conclusion !== "success" && d.durum === "tamamlandi" ? "Çalıştırma başarısız" : durum[d.durum] || "Durum doğrulanamadı");
+    return ["Gerçek uygulama", etiket, Number.isFinite(d.puan) ? d.puan + "/100" : "",
+        d.plan ? "Plan modeli: " + d.plan : "", d.kod ? "Kod modeli: " + d.kod : "",
+        d.gecisler?.length ? "Geçiş: " + d.gecisler.join("; ") : "", d.hata || "",
+        "Barındırma onay bekliyor"].filter(Boolean).join(" · ");
+}
+
+eleman("uygulama-kontrol").hidden = !localStorage.getItem("ajans-son-uygulama");
+eleman("uygulama-kontrol").addEventListener("click", async () => {
+    try {
+        eleman("durum").textContent = await uygulamaDurumu(githubBelirteci());
+    } catch (e) {
+        eleman("durum").textContent = e.message;
+    }
+});
