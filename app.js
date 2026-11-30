@@ -734,7 +734,7 @@ const metinKutusu = eleman("metin");
 metinKutusu.addEventListener("input", () => {
     eleman("karakter").textContent = `${metinKutusu.value.length.toLocaleString("tr-TR")} / 12.000`;
 });
-Promise.resolve().then(() => navigator.serviceWorker?.register("sw.js?v=5")).catch(() => {});
+Promise.resolve().then(() => navigator.serviceWorker?.register("sw.js?v=6")).catch(() => {});
 
 eleman("github-ac").addEventListener("click", async () => {
     if (githubIslemSuruyor) return;
@@ -1478,12 +1478,12 @@ async function ozelGorevKomutu(son, komut, belirtec) {
         if (son.tur === "uygulama" && (!d || is.conclusion === "success" || d.durum === "tamamlandi")) return uygulamaDurumu(belirtec);
         return (DURUM_AD[d?.durum] || d?.durum || is.conclusion || "Durum doğrulanamadı") +
             (d?.asama ? " · Aşama: " + d.asama : "") +
-            (d?.yeniden ? " · Yeniden deneme: " + new Date(d.yeniden * 1000).toLocaleString("tr-TR") : "");
+            (d?.durum === "beklemede" && d.yeniden ? " · Otomatik kuyruk en erken: " + new Date(d.yeniden * 1000).toLocaleString("tr-TR") : "");
     }
     if (is.conclusion !== "failure" || is.run_attempt >= 4 || (d && d.durum !== "beklemede")) {
         return "Yeniden denenebilir güncel bir ara kayıt bulunamadı.";
     }
-    if (d?.yeniden * 1000 > Date.now()) return "Yeniden deneme zamanı: " + new Date(d.yeniden * 1000).toLocaleString("tr-TR");
+    if (d?.yeniden * 1000 > Date.now()) return "Otomatik kuyruğun en erken yeniden deneme zamanı: " + new Date(d.yeniden * 1000).toLocaleString("tr-TR");
     await github(rota + "/rerun-failed-jobs", belirtec, {});
     return "Aynı çalıştırmanın eksik aşamalarına devam isteği gönderildi.";
 }
