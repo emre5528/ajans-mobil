@@ -1451,8 +1451,17 @@ async function ozelGorevKomutu(son, komut, belirtec) {
     const onEk = akis === "mobil" ? ["mobil"] : ["uygulama-onar", "uygulama-kod"];
     const oz = onEk.map(ad => liste.artifacts.find(a => !a.expired && calistirmaKodu.test(String(a.id)) &&
         a.name === ad + "-durum-" + is.run_attempt)).find(Boolean);
-    const d = oz ? JSON.parse(decoder.decode(await githubPaketi(
+    let d = oz ? JSON.parse(decoder.decode(await githubPaketi(
         await github("/artifacts/" + oz.id + "/zip", belirtec, null, true)))) : null;
+    if (son.tur === "uygulama" && d?.durum === "tamamlandi") d = null;
+    if (son.tur === "uygulama" && komut === "devam" && !d) {
+        const sonuc = liste.artifacts.find(a => a.name === "uygulama-durum" && !a.expired &&
+            calistirmaKodu.test(String(a.id)));
+        if (sonuc) {
+            d = JSON.parse(decoder.decode(await githubPaketi(
+                await github("/artifacts/" + sonuc.id + "/zip", belirtec, null, true))));
+        }
+    }
     if (is.conclusion === "failure" && (komut === "devam" || komut === "durum")) {
         // İş akışındaki aynı kontrol, Actions ekranından verilen tekrarlar için de geçerlidir.
         const iptaller = await (await github("/workflows/gorev-iptal.yml/runs?status=success&branch=main&per_page=100", belirtec)).json();
@@ -1517,7 +1526,9 @@ async function uygulamaDurumu(belirtec) {
 eleman("uygulama-kontrol").hidden = !localStorage.getItem("ajans-son-uygulama");
 eleman("uygulama-kontrol").addEventListener("click", async () => {
     try {
-        eleman("durum").textContent = await uygulamaDurumu(githubBelirteci());
+        const kayit = JSON.parse(localStorage.getItem("ajans-son-uygulama") || "null");
+        if (!calistirmaKodu.test(String(kayit?.calistirma || ""))) throw new Error("Uygulama çalıştırması bulunamadı.");
+        eleman("durum").textContent = await ozelGorevKomutu({...kayit, tur: "uygulama"}, "durum", githubBelirteci());
     } catch (e) {
         eleman("durum").textContent = e.message;
     }
