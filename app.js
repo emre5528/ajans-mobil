@@ -183,7 +183,7 @@ async function zipPaketiOku(baytlar) {
         yerel + 30 > merkez || u32(yerel) !== 0x04034b50) throw hata();
 
     const ad = decoder.decode(baytlar.subarray(merkez + 46, merkez + 46 + adBoyutu));
-    if (!["ajans-sunum.ajans", "ajans-durum.ajans", "ajans-prova.ajans", "ajans-anahtar.txt", "ajans-gorusme.ajans", "sonuc.json", "uygulama-durum.json"].includes(ad) ||
+    if (!["ajans-sunum.ajans", "ajans-durum.ajans", "ajans-prova.ajans", "ajans-anahtar.txt", "ajans-gorusme.ajans", "sonuc.json", "uygulama-durum.json", "gorev-durum.json"].includes(ad) ||
         u16(yerel + 6) !== bayrak || u16(yerel + 8) !== yontem ||
         u16(yerel + 26) !== adBoyutu || yerel + 30 + adBoyutu > merkez ||
         decoder.decode(baytlar.subarray(yerel + 30, yerel + 30 + adBoyutu)) !== ad) throw hata();
@@ -677,6 +677,9 @@ async function baslat(islem, kod, belirtec, paketParolasi) {
     const numara = String(kayit.workflow_run_id);
     if (!calistirmaKodu.test(numara))
         throw new Error("İstek kabul edildi ancak çalıştırma numarası alınamadı. GitHub çalıştırmalarını kontrol edin.");
+    if (islem === "sifreli-talep") {
+        localStorage.setItem("ajans-son-arastirma", JSON.stringify({calistirma: numara, zaman: Date.now()}));
+    }
     eleman("calistirma").value = numara;
     sunumuTemizle();
     await githubSonucu(numara, belirtec, paketParolasi, true);
@@ -731,7 +734,7 @@ const metinKutusu = eleman("metin");
 metinKutusu.addEventListener("input", () => {
     eleman("karakter").textContent = `${metinKutusu.value.length.toLocaleString("tr-TR")} / 12.000`;
 });
-Promise.resolve().then(() => navigator.serviceWorker?.register("sw.js?v=4")).catch(() => {});
+Promise.resolve().then(() => navigator.serviceWorker?.register("sw.js?v=5")).catch(() => {});
 
 eleman("github-ac").addEventListener("click", async () => {
     if (githubIslemSuruyor) return;
@@ -1349,7 +1352,12 @@ async function sonUretim() {
 }
 async function komutCalistir(y, belirtec) {
     const durum = eleman("durum");
-    if (y.tur === "durum" && JSON.parse(localStorage.getItem("ajans-son-uygulama") || "null")?.zaman > (uretimKayitlari()[0]?.zaman || 0)) return uygulamaDurumu(belirtec);
+    if (["durum", "durdur", "devam"].includes(y.tur)) {
+        const son = sonOzelGorev();
+        if (son && son.zaman > (uretimKayitlari()[0]?.zaman || 0)) {
+            return ozelGorevKomutu(son, y.tur, belirtec);
+        }
+    }
     if (y.tur === "durum") { const {son, d} = await sonUretim(); gezin("urun-uret"); uretimCiz(eleman("uretim-durum"), d, null); return (d?.urun?.ad || son.kod) + ": " + (DURUM_AD[d?.durum] || "durum kaydı yok"); }
     if (y.tur === "durdur") {
         const {son, d} = await sonUretim();
@@ -1411,6 +1419,65 @@ async function komutCalistir(y, belirtec) {
     return null;
 }
 
+
+function sonOzelGorev() {
+    return ["uygulama", "arastirma"].map(tur => {
+        try {
+            const kayit = JSON.parse(localStorage.getItem("ajans-son-" + tur) || "null");
+            if (kayit && calistirmaKodu.test(String(kayit.calistirma))) return {...kayit, tur};
+        } catch {}
+        return null;
+    }).filter(Boolean).sort((a, b) => b.zaman - a.zaman)[0];
+}
+
+async function ozelGorevKomutu(son, komut, belirtec) {
+    const rota = "/runs/" + son.calistirma;
+    const akis = son.tur === "uygulama" ? "uygulama" : "mobil";
+    const is = await (await github(rota, belirtec)).json();
+    if (is.path?.split("@")[0] !== ".github/workflows/" + akis + ".yml" || is.event !== "workflow_dispatch") {
+        throw new Error("Son kayıt doğrulanamadı.");
+    }
+    if (is.status !== "completed") {
+        if (son.tur === "uygulama" && komut === "durum") return uygulamaDurumu(belirtec);
+        if (komut === "durdur") {
+            await github(rota + "/cancel", belirtec, {});
+            return "Görev için durdurma isteği gönderildi.";
+        }
+        return is.status === "in_progress" ? "Görev çalışıyor." : "Görev kuyrukta.";
+    }
+    if (is.conclusion === "cancelled") return "Görev iptal edildi.";
+
+    const liste = await (await github(rota + "/artifacts", belirtec)).json();
+    const onEk = akis === "mobil" ? ["mobil"] : ["uygulama-onar", "uygulama-kod"];
+    const oz = onEk.map(ad => liste.artifacts.find(a => !a.expired && calistirmaKodu.test(String(a.id)) &&
+        a.name === ad + "-durum-" + is.run_attempt)).find(Boolean);
+    const d = oz ? JSON.parse(decoder.decode(await githubPaketi(
+        await github("/artifacts/" + oz.id + "/zip", belirtec, null, true)))) : null;
+    if (is.conclusion === "failure" && (komut === "devam" || komut === "durum")) {
+        // İş akışındaki aynı kontrol, Actions ekranından verilen tekrarlar için de geçerlidir.
+        const iptaller = await (await github("/workflows/gorev-iptal.yml/runs?status=success&branch=main&per_page=100", belirtec)).json();
+        if (iptaller.workflow_runs?.some(k => k.display_title === "Görev iptali " + son.calistirma)) {
+            return "Görev iptal edildi.";
+        }
+    }
+    if (komut === "durdur") {
+        if (is.conclusion !== "failure") return "Görev çalıştırması sona erdi (" + is.conclusion + ").";
+        await github("/workflows/gorev-iptal.yml/dispatches", belirtec, {ref: "main", inputs: {calistirma: String(son.calistirma)}});
+        return "Bekleyen görev için iptal isteği gönderildi.";
+    }
+    if (komut === "durum") {
+        if (son.tur === "uygulama" && (!d || is.conclusion === "success" || d.durum === "tamamlandi")) return uygulamaDurumu(belirtec);
+        return (DURUM_AD[d?.durum] || d?.durum || is.conclusion || "Durum doğrulanamadı") +
+            (d?.asama ? " · Aşama: " + d.asama : "") +
+            (d?.yeniden ? " · Yeniden deneme: " + new Date(d.yeniden * 1000).toLocaleString("tr-TR") : "");
+    }
+    if (is.conclusion !== "failure" || is.run_attempt >= 4 || (d && d.durum !== "beklemede")) {
+        return "Yeniden denenebilir güncel bir ara kayıt bulunamadı.";
+    }
+    if (d?.yeniden * 1000 > Date.now()) return "Yeniden deneme zamanı: " + new Date(d.yeniden * 1000).toLocaleString("tr-TR");
+    await github(rota + "/rerun-failed-jobs", belirtec, {});
+    return "Aynı çalıştırmanın eksik aşamalarına devam isteği gönderildi.";
+}
 
 async function uygulamaDurumu(belirtec) {
     const kayit = JSON.parse(localStorage.getItem("ajans-son-uygulama") || "null");
