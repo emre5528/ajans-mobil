@@ -183,7 +183,7 @@ async function zipPaketiOku(baytlar) {
         yerel + 30 > merkez || u32(yerel) !== 0x04034b50) throw hata();
 
     const ad = decoder.decode(baytlar.subarray(merkez + 46, merkez + 46 + adBoyutu));
-    if (!["ajans-sunum.ajans", "ajans-durum.ajans", "ajans-prova.ajans", "ajans-anahtar.txt", "ajans-gorusme.ajans", "sonuc.json", "uygulama-durum.json", "gorev-durum.json"].includes(ad) ||
+    if (!["ajans-sunum.ajans", "ajans-durum.ajans", "ajans-prova.ajans", "ajans-anahtar.txt", "ajans-gorusme.ajans", "sonuc.json", "uygulama-durum.json", "gorev-durum.json", "uygulama-onizleme.json"].includes(ad) ||
         u16(yerel + 6) !== bayrak || u16(yerel + 8) !== yontem ||
         u16(yerel + 26) !== adBoyutu || yerel + 30 + adBoyutu > merkez ||
         decoder.decode(baytlar.subarray(yerel + 30, yerel + 30 + adBoyutu)) !== ad) throw hata();
@@ -266,7 +266,10 @@ function gezin(ad) {
 
 function rota() {
     const hash = location.hash.slice(1);
-    if (/^musteri\/IS-[0-9]{4,}$/.test(hash)) {
+    if (/^teslimat\/[1-9][0-9]{0,19}$/.test(hash)) {
+        ekran("ozel-teslim");
+        ozelTeslimAc(hash.split("/")[1]);
+    } else if (/^musteri\/IS-[0-9]{4,}$/.test(hash)) {
         musteriGoster(hash.split("/")[1]);
         ekran("musteri");
     } else if (hash.startsWith("calistirma=")) {
@@ -276,7 +279,7 @@ function rota() {
         ekran("ayarlar");
     } else {
         ekran(["ana", "yeni", "musteri-bul", "musteriler", "devam-eden", "tamamlanan", "firsatlar", "raporlar", "sunum", "ayarlar", "teslimatlar", "urun-uret", "gorusme"].includes(hash) ? hash : "ana");
-        if (hash === "teslimatlar") teslimatlariYukle();
+        if (hash === "teslimatlar") { teslimatlariYukle(); ozelTeslimatlar(); }
         if (hash === "urun-uret") uretimGecmisi();
     }
 }
@@ -703,7 +706,6 @@ async function githubAkisi(islem, istek) {
 
 window.addEventListener("hashchange", rota);
 panoCiz();
-rota();
 for (const e of document.querySelectorAll(".esitle")) e.addEventListener("click", () => githubAkisi("durum-listesi"));
 
 eleman("baglanti-kaydet").addEventListener("click", () => {
@@ -854,7 +856,7 @@ async function teslimatlariYukle() {
         kutu.textContent = "Teslimat listesi alınamadı (" + hata.message + "). Bağlantıyı kontrol edip Yenile’ye dokunun.";
     }
 }
-eleman("teslim-yenile").addEventListener("click", teslimatlariYukle);
+eleman("teslim-yenile").addEventListener("click", () => { teslimatlariYukle(); ozelTeslimatlar(); });
 
 // Ürün üret (Issue #9): bulut üretim zinciri. Talep cihaz zarfıyla şifrelenir; ilerleme GitHub adımlarından,
 // sonuç ajans-urunler/durum/<kod>.json'dan (kişisel veri içermez) okunur.
@@ -1414,7 +1416,7 @@ async function komutCalistir(y, belirtec) {
         eleman("uygulama-kontrol").hidden = !calistirmaKodu.test(numara);
         eleman("uygulama-paket").hidden = true;
         durum.textContent = "Uygulama bulutta geliştiriliyor: kod yazılır, ayrı makinede gerçekten çalıştırılıp test edilir (≥90/100 hedef).";
-        return "Uygulama görevi başladı" + (calistirmaKodu.test(numara) ? " (çalıştırma " + numara + ")" : "") + ". Sonuç: GitHub Actions → Ajans Uygulama → 'uygulama' paketi. Barındırma onayınızı bekler.";
+        return "Uygulama görevi başladı" + (calistirmaKodu.test(numara) ? " (çalıştırma " + numara + ")" : "") + ". Sonuç ve ekran ön izlemesi: Teslimatlar bölümünde. Canlı adres için barındırma gerekir.";
     }
     return null;
 }
@@ -1507,6 +1509,9 @@ async function uygulamaDurumu(belirtec) {
     if (cikti) {
         paket.href = "https://github.com/emre5528/AI-Dijital-Ajans/actions/runs/" + no + "/artifacts/" + cikti.id;
         paket.hidden = false;
+        paket.href = "#teslimat/" + no;
+        paket.removeAttribute("target");
+        paket.textContent = "Teslimatı tarayıcıda aç";
     }
     const ozet = bul("uygulama-durum") || bul("uygulama-kod-durum");
     if (!ozet) {
@@ -1533,3 +1538,128 @@ eleman("uygulama-kontrol").addEventListener("click", async () => {
         eleman("durum").textContent = e.message;
     }
 });
+
+// Özel uygulama teslimatları: yalnız doğrulanmış run kimliği, özel Actions artefaktı,
+// metin ve PNG. Üretilen uygulamanın HTML/JS kodu ajansın origin'inde çalıştırılmaz.
+function teslimBaglanti(ad, href) {
+    const a = yazi("a", ad, "dugme"); a.href = href; return a;
+}
+async function teslimBelirteci() {
+    if (!oturumBelirteci && !eleman("github-token").value.trim()) await oturumuYukle();
+    const t = oturumBelirteci || eleman("github-token").value.trim();
+    if (!/^github_pat_[A-Za-z0-9_]+$/.test(t)) throw new Error("Özel teslimatları görmek için Ayarlar → Cihazı bağla.");
+    return t;
+}
+const teslimArtefakt = (liste, ad) => liste.artifacts?.find(x => x.name === ad && !x.expired && calistirmaKodu.test(String(x.id)));
+async function teslimJson(a, t) {
+    return JSON.parse(decoder.decode(await githubPaketi(await github("/artifacts/" + a.id + "/zip", t, null, true))));
+}
+function teslimRunDogrula(is) {
+    return is.path?.split("@")[0] === ".github/workflows/uygulama.yml" && is.head_branch === "main" &&
+        is.event === "workflow_dispatch" && is.status === "completed" && is.conclusion === "success";
+}
+async function ozelTeslimatlar() {
+    const kutu = eleman("ozel-teslim-liste");
+    kutu.textContent = "Özel uygulamalar yükleniyor…";
+    try {
+        const t = await teslimBelirteci();
+        const l = await (await github("/workflows/uygulama.yml/runs?branch=main&status=success&per_page=12", t)).json();
+        const isler = (l.workflow_runs || []).filter(teslimRunDogrula).filter(is => calistirmaKodu.test(String(is.id)));
+        kutu.replaceChildren();
+        for (const is of isler) {
+            const a = satir("Gerçek uygulama · " + is.id, String(is.created_at || "").slice(0, 10));
+            a.append(teslimBaglanti("Teslimatı aç ↗", "#teslimat/" + is.id)); kutu.append(a);
+            // Ad ve puan yoksa eski üretimlerde run numarası yeterli.
+            try {
+                const l = await (await github("/runs/" + is.id + "/artifacts", t)).json();
+                const o = teslimArtefakt(l, "uygulama-durum");
+                if (o) {
+                    const d = await teslimJson(o, t);
+                    a.querySelector("strong").textContent = (typeof d.ad === "string" ? d.ad.slice(0, 160) : "Gerçek uygulama · " + is.id);
+                    if (Number.isFinite(d.puan)) a.querySelector("p").textContent += " · " + d.puan + "/100";
+                }
+            } catch {}
+        }
+        if (!isler.length) kutu.textContent = "Henüz tamamlanan özel uygulama yok.";
+    } catch (e) {
+        kutu.replaceChildren(yazi("p", e.message), teslimBaglanti("Cihazı bağla", "#ayarlar"));
+    }
+}
+async function ozelTeslimAc(no) {
+    const kutu = eleman("ozel-teslim-icerik");
+    kutu.textContent = "Teslimat yükleniyor…";
+    try {
+        if (!calistirmaKodu.test(no)) throw new Error("Geçersiz teslimat numarası.");
+        const t = await teslimBelirteci();
+        const is = await (await github("/runs/" + no, t)).json();
+        if (!teslimRunDogrula(is)) throw new Error("Başarılı, doğrulanmış uygulama teslimatı bulunamadı.");
+        const liste = await (await github("/runs/" + no + "/artifacts", t)).json();
+        const o = teslimArtefakt(liste, "uygulama-durum");
+        const paket = teslimArtefakt(liste, "uygulama");
+        if (!o) throw new Error("Teslimat özeti bulunamadı veya saklama süresi doldu.");
+        const d = await teslimJson(o, t);
+        if (d.durum !== "tamamlandi") throw new Error("Uygulama teslimat kapısını geçmedi.");
+        kutu.replaceChildren();
+        const kart = satir(typeof d.ad === "string" ? d.ad.slice(0, 160) : "Gerçek uygulama · " + no,
+            (Number.isFinite(d.puan) ? "Kalite: " + d.puan + "/100 · " : "") + "Canlı adres: barındırma henüz yapılmadı.");
+        if (typeof d.amac === "string") kart.append(yazi("p", d.amac.slice(0, 1200)));
+        if (d.test && Number.isFinite(d.test.gecen)) kart.append(yazi("p", d.test.gecen + " test geçti · " + (d.test.kalan || 0) + " başarısız"));
+        if (Array.isArray(d.kabul)) {
+            const detay = document.createElement("details"), ul = document.createElement("ul");
+            detay.append(yazi("summary", "Kabul testleri"));
+            for (const k of d.kabul.slice(0, 30)) ul.append(yazi("li", (k.gecti === true ? "✓ " : "✗ ") + String(k.ad || "").slice(0, 200)));
+            detay.append(ul); kart.append(detay);
+        }
+        const sonuc = teslimBaglanti("Test ve üretim kaydı ↗", "https://github.com/emre5528/AI-Dijital-Ajans/actions/runs/" + no);
+        sonuc.target = "_blank"; sonuc.rel = "noopener noreferrer"; kart.append(sonuc);
+        if (paket) {
+            const a = teslimBaglanti("Kaynak kod (isteğe bağlı ZIP)", "https://github.com/emre5528/AI-Dijital-Ajans/actions/runs/" + no + "/artifacts/" + paket.id);
+            a.target = "_blank"; a.rel = "noopener noreferrer"; kart.append(a);
+        }
+        kutu.append(kart);
+        const gorunum = satir("Gerçek ekran ön izlemesi", "Örnek verilerle çalışan uygulamanın ekran görüntüleri; canlı kullanım değildir.");
+        kutu.append(gorunum);
+        let a = teslimArtefakt(liste, "uygulama-onizleme");
+        let onceki = null;
+        if (!a) {
+            try {
+                const l = await (await github("/workflows/uygulama-onizleme.yml/runs?branch=main&per_page=50", t)).json();
+                onceki = (l.workflow_runs || []).find(x => x.display_title === "Ön izleme " + no && x.event === "workflow_dispatch" && calistirmaKodu.test(String(x.id)));
+                if (onceki?.status === "completed" && onceki.conclusion === "success") {
+                    const l = await (await github("/runs/" + onceki.id + "/artifacts", t)).json();
+                    a = teslimArtefakt(l, "uygulama-onizleme");
+                }
+            } catch (e) { gorunum.append(yazi("p", "Ön izleme geçmişi alınamadı: " + e.message)); return; }
+        }
+        if (a) {
+            const p = await teslimJson(a, t);
+            if (p.surum !== 1 || p.tur !== "gercek_ekran_goruntusu" || p.canli !== false || !Array.isArray(p.ekranlar)) throw new Error("Ön izleme biçimi geçersiz.");
+            if (typeof p.ad === "string") kart.querySelector("strong").textContent = p.ad.slice(0, 160);
+            let n = 0;
+            for (const s of p.ekranlar.slice(0, 9)) {
+                if (typeof s.png !== "string" || s.png.length > 700000 || !/^iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(s.png)) continue;
+                const f = document.createElement("figure"), img = document.createElement("img");
+                const ad = String(s.ad || "Ekran").slice(0, 100);
+                img.alt = ad; img.loading = "lazy"; img.style.cssText = "width:100%;max-width:430px;height:auto;border-radius:8px"; img.src = "data:image/png;base64," + s.png;
+                f.style.margin = "12px 0"; f.append(yazi("figcaption", ad), img); gorunum.append(f); n++;
+            }
+            if (!n) gorunum.append(yazi("p", "Doğrulanabilir ekran görüntüsü bulunamadı."));
+        } else if (onceki && onceki.status !== "completed") {
+            gorunum.append(yazi("p", "Ön izleme hazırlanıyor."), dugme("Durumu yenile", () => ozelTeslimAc(no)));
+        } else {
+            const dug = dugme("Ekran ön izlemesini oluştur", async () => {
+                if (!confirm("Mevcut kaynak koddan örnek ekran görüntüsü hazırlanacak. Model kotası kullanılmaz; GitHub Actions süresi kullanılır. Onaylıyor musunuz?")) return;
+                dug.disabled = true;
+                try {
+                    await github("/workflows/uygulama-onizleme.yml/dispatches", t, {ref:"main", inputs:{kaynak_calistirma:no}});
+                    gorunum.append(yazi("p", "Ön izleme isteği gönderildi."), dugme("Durumu yenile", () => ozelTeslimAc(no)));
+                } catch (e) { gorunum.append(yazi("p", e.message)); dug.disabled = false; }
+            });
+            gorunum.append(yazi("p", "Bu üretimin ekran paketi henüz yok."), dug);
+        }
+    } catch (e) {
+        kutu.replaceChildren(yazi("p", e.message), teslimBaglanti("Cihazı bağla", "#ayarlar"));
+    }
+}
+
+rota();

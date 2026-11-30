@@ -99,10 +99,12 @@
 </section>
 <section data-ekran="teslimatlar" hidden>
 <a class="geri" href="#ana">‹ Ana sayfa</a><h1>Teslimatlar</h1>
-<p class="aciklama">Her ürün kendi HTTPS adresinde, Safari veya Chrome’da tam ekran açılır. Bunlar statik etkileşimli prototiplerdir; sunucu gerektiren canlı özellikler her ürünün altında yazar. Gerçek işletmelere ait çalışmalar herkese açık yayımlanmaz, şifreli paket olarak <a href="#tamamlanan">Tamamlanan projeler</a> bölümünde kalır.</p>
+<p class="aciklama">Ürünleri bağlantıdan açın. Gerçek uygulamaların özel teslimat sayfası ve ekran ön izlemesi burada görünür; canlı kullanım için barındırma gerekir. Sunum ve raporlar <a href="#tamamlanan">Tamamlanan projeler</a> bölümünden açılır.</p>
+<h2>Özel gerçek uygulamalar</h2><div id="ozel-teslim-liste" class="liste" aria-live="polite"></div><h2>Yayımlanmış web ürünleri</h2>
 <div id="teslim-liste" class="liste" aria-live="polite"><p>Yükleniyor…</p></div>
 <p><button type="button" id="teslim-yenile" class="ikincil">Yenile</button> <a id="teslim-katalog" href="https://emre5528.github.io/ajans-urunler/" target="_blank" rel="noopener noreferrer">Tüm katalog ↗</a></p>
 </section>
+<section data-ekran="ozel-teslim" hidden><a class="geri" href="#teslimatlar">‹ Teslimatlar</a><h1>Uygulama teslimatı</h1><div id="ozel-teslim-icerik" class="liste" aria-live="polite"></div></section>
 <section data-ekran="sunum" hidden>
 <a class="geri" href="#tamamlanan">‹ Tamamlanan projeler</a><h1>Proje görüntüleyici</h1>
 <div id="gosterim" hidden><nav id="sayfalar" aria-label="Sunum ve demolar"></nav>
@@ -130,7 +132,7 @@
 <label for="calistirma">GitHub çalıştırma numarası</label><input id="calistirma" inputmode="numeric" autocomplete="off" pattern="[0-9]+">
 <button id="github-ac" type="button">GitHub sonucunu aç</button>
 <button id="uygulama-kontrol" type="button" hidden>Son uygulama durumunu kontrol et</button>
-<a id="uygulama-paket" target="_blank" rel="noopener noreferrer" hidden>Özel uygulama paketini indir</a>
+<a id="uygulama-paket" target="_blank" rel="noopener noreferrer" hidden>Teslimatı tarayıcıda aç</a>
 <label for="paket">Şifreli paket</label><input id="paket" type="file" accept=".ajans,.zip,application/zip">
 <button id="ac" type="button">Paketi aç</button>
 <p><a href="https://github.com/emre5528/AI-Dijital-Ajans/actions/workflows/mobil.yml" target="_blank" rel="noopener noreferrer">Özel GitHub çalıştırmaları</a></p>
@@ -142,6 +144,6 @@
 <nav class="alt" aria-label="Ana gezinme">
 <a href="#ana"><b>⌂</b><span>Ana ekran</span></a><a href="#musteriler"><b>▤</b><span>Müşteriler</span></a><a href="#devam-eden"><b>◷</b><span>İşler</span></a><a href="#ayarlar"><b>⚙</b><span>Ayarlar</span></a>
 </nav>
-<script src="app.js?v=6" defer></script>
+<script src="app.js?v=7" defer></script>
 </body>
 </html>
