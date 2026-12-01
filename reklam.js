@@ -89,13 +89,12 @@ function cubuk(etiketMetni, deger) {
     d.setAttribute("role", "img"); d.setAttribute("aria-label", etiketMetni + " " + (n === null ? "ölçülemedi" : n + " / 100"));
     return d;
 }
-function ozellikVar(v, kod) {
+const OZ_DURUM = {var: ["✓", "r-var", "var"], yok: ["✗", "r-yok-h", "mevcut değil"], tespit_edilemedi: ["?", "r-bilinmez", "tespit edilemedi"],
+    erisilemedi: ["–", "", "erişilemedi"]};
+function ozellikDurumu(v, kod) {   // sunucunun dört durumlu sonucu: var / yok / tespit_edilemedi / erisilemedi
     const s = v.site || {};
-    if (s.durum !== "tamamlandi") return null;
-    const c = s.cta || {}, p = s.pikseller || {};
-    return {whatsapp: c.whatsapp, online_basvuru: c.online_basvuru && c.form, fiyat: (s.fiyatlar || []).length > 0, sanal_tur: c.sanal_tur || c.video,
-        yorum: c.yorum, sss: c.sss, blog: c.blog, yapisal_veri: (s.schema || []).length > 0, meta_pixel: p.meta_pixel,
-        google_olcum: p.google_ads || p.google_analytics || p.google_tag_manager, canli_destek: c.canli_destek}[kod] ? true : false;
+    if (s.durum !== "tamamlandi") return {durum: "erisilemedi", izler: []};
+    return (s.ozellikler || {})[kod] || {durum: "tespit_edilemedi", izler: [], neden: "bu sürümde ölçülmedi"};
 }
 
 function reklamCiz(r) {
@@ -119,6 +118,8 @@ function reklamCiz(r) {
     islem.className = "satir";
     islem.append(dugme("Teklif hazırla", reklamTeklif), dugme("Funnel / ürün üret", reklamUret), dugme("Teklif verisini indir (JSON)", reklamIndir));
     ust.append(islem);
+    ust.append(yazi("p", r.hafiza === "kalici" ? "Şifreli kalıcı hafızaya kaydedildi (oturum kapansa da korunur)."
+        : r.hafiza === "yok" ? "Kalıcı hafıza ayarlı değil: bu araştırma yalnızca bu cihazda." : "", "yardim"));
     kutu.append(ust);
     if (r.analiz?.ozet) { const b = bolum("Özet"); b.append(yazi("p", r.analiz.ozet)); kutu.append(b); }
     else kutu.append(yazi("p", "Model sentezi bu araştırmada yapılamadı; aşağıdaki fırsatlar ölçümlerden kural tabanlı üretildi.", "r-uyari"));
@@ -140,7 +141,7 @@ function reklamCiz(r) {
         const a = document.createElement("article");
         a.className = "r-kart" + (v.rol === "isletme" ? " r-isletme" : "");
         const g = gorselEleman(v.ekran, v.ad + " mobil ekran görüntüsü");
-        if (g) a.append(g); else a.append(yazi("div", v.web ? "Ekran görüntüsü yok" : "Web sitesi bulunamadı", "r-yok"));
+        if (g) a.append(g); else a.append(yazi("div", v.ekran_arsivlendi ? "Görsel arşivlendi (eski sürüm)" : v.web ? "Ekran görüntüsü yok" : "Web sitesi bulunamadı", "r-yok"));
         a.append(yazi("strong", v.ad), etiket(v.rol === "isletme" ? "İşletme" : "Rakip"));
         if (v.web) a.append(disBaglanti((v.web || "").replace(/^https?:\/\//, "").slice(0, 40), v.web));
         a.append(cubuk("SEO", v.site?.seo_puani), cubuk("Funnel", v.funnel?.puan));
@@ -161,13 +162,34 @@ function reklamCiz(r) {
         const tr = document.createElement("tr");
         tr.append(yazi("th", ad));
         for (const v of r.varliklar) {
-            const d = ozellikVar(v, kod);
-            tr.append(yazi("td", d === null ? "–" : d ? "✓" : "✗", d === null ? "" : d ? "r-var" : "r-yok-h"));
+            const o = ozellikDurumu(v, kod), [simge, sinif, ad2] = OZ_DURUM[o.durum] || OZ_DURUM.tespit_edilemedi;
+            const td = yazi("td", simge, sinif);
+            td.title = ad2 + ((o.izler || []).length ? ": " + o.izler.map(x => x.yontem).join("; ") : o.neden ? ": " + o.neden : "");
+            td.setAttribute("aria-label", ad + " — " + v.ad + ": " + td.title);
+            tr.append(td);
         }
         tablo.append(tr);
     }
     const sar = document.createElement("div");
     sar.className = "r-tablo-sar"; sar.append(tablo); k.append(sar);
+    k.append(yazi("p", "✓ var · ✗ mevcut değil (statik + tarayıcı taraması) · ? tespit edilemedi (doğrulanmalı, eksik sayılmaz) · – erişilemedi", "yardim r-lejant"));
+    const isl = r.varliklar.find(v => v.rol === "isletme");
+    if (isl?.site?.ozellikler) {   // işletme için tespit yöntemleri (yanlış negatifi elle denetlemek için)
+        const dt = document.createElement("details");
+        dt.dataset.testid = "reklam-tespit";
+        dt.append(yazi("summary", isl.ad + ": özellikler nasıl tespit edildi?"));
+        const ul = document.createElement("ul");
+        for (const [kod, ad] of Object.entries(OZELLIK_ADLARI)) {
+            const o = ozellikDurumu(isl, kod), li = yazi("li", "");
+            li.append(yazi("b", ad + ": " + (OZ_DURUM[o.durum] || OZ_DURUM.tespit_edilemedi)[2]));
+            for (const x of (o.izler || []).slice(0, 3)) { li.append(" · " + x.yontem + " (" + (x.kaynak === "dinamik" ? "tarayıcı" : "HTML") + ") "); if (guvenliUrl(x.adres)) li.append(disBaglanti("kaynak", x.adres)); }
+            if (o.neden) li.append(" · " + o.neden);
+            ul.append(li);
+        }
+        const dn = isl.site.dinamik;
+        dt.append(ul, yazi("p", "Tarama: " + (isl.site.sayfalar || []).length + " sayfa statik HTML" + (dn ? ", " + dn.tamam + "/" + dn.toplam + " sayfa gerçek tarayıcıda (JS, iframe, ağ istekleri)" : ""), "yardim"));
+        k.append(dt);
+    }
     kutu.append(k);
 
     const f = bolum("Fırsat kartları", "Puan = ticari potansiyel %45 + uygulanabilirlik %30 + düşük maliyet %25 (tahmin). Bütçe/sonuç garantisi yoktur.");
@@ -178,6 +200,8 @@ function reklamCiz(r) {
         a.className = "r-firsat";
         a.append(yazi("b", String(x.puan), "r-puan"), yazi("strong", x.baslik), yazi("p", x.aciklama));
         if (x.model_yorumu) a.append(yazi("p", "Model yorumu: " + x.model_yorumu, "yardim"));
+        if (x.guven !== undefined && x.guven < 1) a.append(yazi("p", "Güven: doğrulanmalı — özellik tespit edilemedi, puan yarı güvenle hesaplandı.", "r-uyari"));
+        if (x.mevcut_ozellik) a.append(etiket("Mevcut özelliğin geliştirilmesi"));
         a.append(
             yazi("p", "Potansiyel " + x.potansiyel + "/5 · maliyet " + x.maliyet + "/5 · uygulanabilirlik " + x.uygulanabilirlik + "/5", "yardim"),
             etiket(REKLAM_SINIF[x.sinif] || x.sinif, x.sinif), etiket(x.kaynak === "model" ? "model" : "kural"), kanitBaglari(x.kanitlar));
@@ -185,6 +209,12 @@ function reklamCiz(r) {
     }
     f.append(fl); kutu.append(f);
 
+    if ((r.analiz.dogrulanmali || []).length) {
+        const e = bolum("Doğrulanmalı (tespit edilemedi — eksik sayılmadı)", "Sitede JavaScript/iframe ile yüklenen içerik okunamadı. Görüşmede veya tarayıcıda elle kontrol edin.");
+        const ul = document.createElement("ul");
+        for (const x of r.analiz.dogrulanmali) { const li = yazi("li", ""); li.append(yazi("b", x.baslik + " — "), x.metin); ul.append(li); }
+        e.dataset.testid = "reklam-dogrulanmali"; e.append(ul); kutu.append(e);
+    }
     if (r.analiz.eksikler.length) {
         const e = bolum("Müşteri kazanımındaki eksikler (kanıtlı)");
         const ul = document.createElement("ul");
@@ -268,20 +298,29 @@ function reklamCiz(r) {
     kutu.append(kb);
 }
 
+let reklamHafiza = [];   // şifreli kalıcı hafızadaki kayıtlar (yalnızca bellekte; cihazda düz metin saklanmaz)
 function reklamGecmisCiz() {
     const l = eleman("reklam-gecmis");
     l.replaceChildren();
-    const d = reklamDizin();
-    if (!d.length) { l.append(yazi("p", "Henüz kayıtlı araştırma yok.", "yardim")); return; }
+    const yerel = reklamDizin();
+    const anahtarlar = new Set(yerel.map(x => x.grup + "@" + x.tarih));
+    const d = [...yerel.map(x => ({...x, yer: "cihaz"})),
+        ...reklamHafiza.filter(x => !anahtarlar.has(reklamSade(x.isletme + " " + (x.konum || "")) + "@" + x.tarih)).map(x => ({...x, yer: "hafiza"}))]
+        .sort((a, b) => String(b.tarih).localeCompare(String(a.tarih)));
+    if (!d.length) { l.append(yazi("p", "Henüz kayıtlı araştırma yok. Önceki araştırmalar için “Şifreli hafızadan yükle”ye dokunun.", "yardim")); return; }
     for (const x of d) {
         const a = document.createElement("article");
         a.append(yazi("strong", x.isletme + (x.konum ? " · " + x.konum : "")),
-            yazi("p", new Date(x.tarih).toLocaleString("tr-TR") + " · " + (REKLAM_DURUM[x.durum] || x.durum) + " · " + x.rakip + " rakip"));
+            yazi("p", new Date(x.tarih).toLocaleString("tr-TR") + " · " + (REKLAM_DURUM[x.durum] || x.durum) + " · " + x.rakip + " rakip"),
+            etiket(x.yer === "cihaz" ? "bu cihazda" : "şifreli hafızada"));
         const s = document.createElement("div");
         s.className = "satir";
-        s.append(dugme("Aç", async () => { reklamCiz(await reklamDb(st => st.get(x.anahtar))); eleman("reklam-sonuc").scrollIntoView(); }),
+        s.append(dugme("Aç", async () => {
+                if (x.yer === "cihaz") reklamCiz(await reklamDb(st => st.get(x.anahtar)));
+                else { const r = await reklamIs({kip: "reklam-ac", kimlik: x.kimlik, tarih: x.tarih}, "Kayıt şifreli hafızadan açılıyor…"); if (r) { await reklamSakla(r); reklamCiz(r); reklamGecmisCiz(); } }
+                eleman("reklam-sonuc").scrollIntoView(); }),
             dugme("Yeniden araştır", () => { eleman("reklam-isletme").value = x.isletme; eleman("reklam-konum").value = x.konum; reklamBaslat(); }),
-            dugme("Sil", async () => { await reklamDb(st => st.delete(x.anahtar)); localStorage.setItem(REKLAM_DIZIN, JSON.stringify(reklamDizin().filter(y => y.anahtar !== x.anahtar))); reklamGecmisCiz(); }));
+            ...(x.yer === "cihaz" ? [dugme("Cihazdan sil", async () => { await reklamDb(st => st.delete(x.anahtar)); localStorage.setItem(REKLAM_DIZIN, JSON.stringify(reklamDizin().filter(y => y.anahtar !== x.anahtar))); reklamGecmisCiz(); })] : []));
         a.append(s);
         l.append(a);
     }
@@ -302,6 +341,36 @@ async function reklamSonucu(numara, belirtec, bas) {
     throw new Error("Araştırma 40 dakikada bitmedi; GitHub Actions'ta 'Ajans Reklam İstihbaratı' çalıştırmasını kontrol edin.");
 }
 
+async function reklamIs(istek, ilkMesaj) {   // reklam.yml: araştırma / geçmiş / kayıt açma (sonuç yalnızca bu cihaza şifreli)
+    if (githubIslemSuruyor) return null;
+    githubKilit(true); eleman("reklam-baslat").disabled = true; eleman("reklam-hafiza").disabled = true;
+    const bas = Date.now();
+    try {
+        const belirtec = githubBelirteci();
+        const paket = await istekPaketi(istek, belirtec, null);
+        const cevap = await github("/workflows/reklam.yml/dispatches", belirtec, {ref: "main", inputs: {paket}});
+        const numara = String((await cevap.json().catch(() => ({}))).workflow_run_id || "");
+        if (!calistirmaKodu.test(numara)) throw new Error("Çalıştırma numarası alınamadı.");
+        eleman("reklam-bilgi").textContent = ilkMesaj;
+        const v = await reklamSonucu(numara, belirtec, bas);
+        if (v.hata) throw new Error(v.hata);
+        return v;
+    } catch (hata) {
+        eleman("reklam-bilgi").textContent = hata.message || "İşlem tamamlanamadı.";
+        return null;
+    } finally {
+        githubKilit(false); eleman("reklam-baslat").disabled = false; eleman("reklam-hafiza").disabled = false;
+    }
+}
+
+async function reklamHafizadanYukle() {
+    const v = await reklamIs({kip: "reklam-gecmis"}, "Şifreli hafızadaki araştırmalar okunuyor…");
+    if (!v) return;
+    reklamHafiza = Array.isArray(v.gecmis) ? v.gecmis.slice(0, 60) : [];
+    eleman("reklam-bilgi").textContent = "Şifreli hafızada " + reklamHafiza.length + " araştırma bulundu.";
+    reklamGecmisCiz();
+}
+
 async function reklamBaslat() {
     if (githubIslemSuruyor) return;
     const isletme = eleman("reklam-isletme").value.trim();
@@ -312,28 +381,15 @@ async function reklamBaslat() {
         gorsel: eleman("reklam-gorsel").checked};
     const onceki = reklamOncekiIz(isletme, konum);
     if (onceki) istek.onceki_iz = onceki;
-    githubKilit(true); eleman("reklam-baslat").disabled = true;
+    if (onceki && JSON.stringify(onceki).length > 30000) delete istek.onceki_iz;   // sunucu hafızadaki izi zaten kullanır
     const bas = Date.now();
-    try {
-        const belirtec = githubBelirteci();
-        let paket = await istekPaketi(istek, belirtec, null);
-        if (paket.length > 60000 && istek.onceki_iz) { delete istek.onceki_iz; paket = await istekPaketi(istek, belirtec, null); }
-        const cevap = await github("/workflows/reklam.yml/dispatches", belirtec, {ref: "main", inputs: {paket}});
-        const numara = String((await cevap.json().catch(() => ({}))).workflow_run_id || "");
-        if (!calistirmaKodu.test(numara)) throw new Error("Çalıştırma numarası alınamadı.");
-        eleman("reklam-bilgi").textContent = "Araştırma başladı" + (onceki ? " (önceki araştırmayla karşılaştırılacak)." : ".");
-        const r = await reklamSonucu(numara, belirtec, bas);
-        if (r.hata) throw new Error(r.hata);
-        await reklamSakla(r);
-        reklamCiz(r); reklamGecmisCiz();
-        const ilk = r.analiz.firsatlar[0];
-        eleman("reklam-bilgi").textContent = "Araştırma " + Math.round((Date.now() - bas) / 60000) + " dakikada bitti: " + (REKLAM_DURUM[r.durum] || r.durum) + ".";
-        konus("Araştırma bitti. " + r.olcutler.rakip + " rakip incelendi." + (ilk ? " En yüksek puanlı fırsat: " + ilk.baslik + "." : ""));
-    } catch (hata) {
-        eleman("reklam-bilgi").textContent = hata.message || "Araştırma başlatılamadı.";
-    } finally {
-        githubKilit(false); eleman("reklam-baslat").disabled = false;
-    }
+    const r = await reklamIs(istek, "Araştırma başladı" + (onceki ? " (önceki araştırmayla karşılaştırılacak)." : "."));
+    if (!r) return;
+    await reklamSakla(r);
+    reklamCiz(r); reklamGecmisCiz();
+    const ilk = r.analiz.firsatlar[0];
+    eleman("reklam-bilgi").textContent = "Araştırma " + Math.round((Date.now() - bas) / 60000) + " dakikada bitti: " + (REKLAM_DURUM[r.durum] || r.durum) + ".";
+    konus("Araştırma bitti. " + r.olcutler.rakip + " rakip incelendi." + (ilk ? " En yüksek puanlı fırsat: " + ilk.baslik + "." : ""));
 }
 
 function reklamOzetMetni(r) {
@@ -365,6 +421,7 @@ function reklamIndir() {
 }
 
 eleman("reklam-baslat").addEventListener("click", reklamBaslat);
+eleman("reklam-hafiza").addEventListener("click", reklamHafizadanYukle);
 eleman("reklam-mikrofon").addEventListener("click", () => {
     if (!tanima) { eleman("reklam-bilgi").textContent = "Bu tarayıcı sesli girişi desteklemiyor; adı yazın."; eleman("reklam-isletme").focus(); return; }
     const k = new tanima(); k.lang = "tr-TR"; k.interimResults = true; let kesin = "";
@@ -381,9 +438,9 @@ eleman("reklam-mikrofon").addEventListener("click", () => {
     k.onend = () => { if (eleman("reklam-isletme").value.trim().length >= 2) eleman("reklam-bilgi").textContent = "Anlaşıldı: " + eleman("reklam-isletme").value + ". Başlat'a dokunun."; };
     k.start(); eleman("reklam-bilgi").textContent = "Dinliyorum… Örn. “Santral Kız Öğrenci Yurdu, Alibeyköy”";
 });
-eleman("oturum-kapat").addEventListener("click", () => {   // oturum kapanınca araştırma geçmişi de cihazdan silinir
+eleman("oturum-kapat").addEventListener("click", () => {   // cihaz önbelleği silinir; kalıcı kopya şifreli hafızada kalır
     localStorage.removeItem(REKLAM_DIZIN);
     indexedDB.deleteDatabase("ajans-reklam");
-    reklamSon = null; eleman("reklam-sonuc").replaceChildren(); reklamGecmisCiz();
+    reklamSon = null; reklamHafiza = []; eleman("reklam-sonuc").replaceChildren(); reklamGecmisCiz();
 });
 reklamGecmisCiz();

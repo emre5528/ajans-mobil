@@ -25,3 +25,5 @@
 .etiket.r-durum-tamamlandi{background:#dcfce7;color:#14532d}.etiket.r-durum-kismi{background:#fef3c7;color:#713f12}.etiket.r-durum-eksik{background:#fee2e2;color:#7f1d1d}
 .r-kaynaklar{font-size:.84rem;padding-left:1.2rem;overflow-wrap:anywhere}.r-kaynaklar li{margin:.3rem 0}.r-kaynaklar li:target{background:#fff7d6}
 .r-kaynaklar small{color:var(--muted)}
+.r-bilinmez{color:#92400e;font-weight:700}.r-lejant{margin-top:.4rem}
+[data-testid=reklam-tespit]{margin-top:.6rem;font-size:.86rem}[data-testid=reklam-tespit] li{margin:.25rem 0}
