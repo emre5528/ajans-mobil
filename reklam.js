@@ -176,7 +176,9 @@ function reklamCiz(r) {
     for (const x of r.analiz.firsatlar.slice(0, 14)) {
         const a = document.createElement("article");
         a.className = "r-firsat";
-        a.append(yazi("b", String(x.puan), "r-puan"), yazi("strong", x.baslik), yazi("p", x.aciklama),
+        a.append(yazi("b", String(x.puan), "r-puan"), yazi("strong", x.baslik), yazi("p", x.aciklama));
+        if (x.model_yorumu) a.append(yazi("p", "Model yorumu: " + x.model_yorumu, "yardim"));
+        a.append(
             yazi("p", "Potansiyel " + x.potansiyel + "/5 · maliyet " + x.maliyet + "/5 · uygulanabilirlik " + x.uygulanabilirlik + "/5", "yardim"),
             etiket(REKLAM_SINIF[x.sinif] || x.sinif, x.sinif), etiket(x.kaynak === "model" ? "model" : "kural"), kanitBaglari(x.kanitlar));
         fl.append(a);
