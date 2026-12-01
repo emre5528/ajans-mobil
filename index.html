@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="reklam.css?v=1">
 <title>Ajans Mobil</title>
 </head>
 <body>
@@ -24,6 +25,7 @@
 <a class="kart" href="#musteriler"><span class="simge">▤</span><strong>Müşterilerim</strong><span>Müşteri dosyaları ve geçmiş</span></a>
 <a class="kart" href="#devam-eden"><span class="simge">◷</span><strong>Devam eden işler</strong><span>Görev durumu ve sonraki adımlar</span></a>
 <a class="kart" href="#gorusme" data-testid="kart-gorusme"><span class="simge">☏</span><strong>Müşteri görüşmesi</strong><span>Sahada hızlı analiz ve fiyat</span></a>
+<a class="kart" href="#reklam" data-testid="kart-reklam"><span class="simge">◎</span><strong>Reklam İstihbaratı</strong><span>Rakipler, reklam arşivi, fırsatlar</span></a>
 <a class="kart" href="#urun-uret" data-testid="kart-urun-uret"><span class="simge">✦</span><strong>Ürün üret</strong><span>Bulutta tasarla, denetle, yayımla</span></a>
 <a class="kart" href="#teslimatlar"><span class="simge">↗</span><strong>Teslimatlar</strong><span>Ürün bağlantıları · tarayıcıda açılır</span></a>
 <a class="kart" href="#tamamlanan"><span class="simge">✓</span><strong>Tamamlanan projeler</strong><span>Web siteleri, demolar ve sunumlar</span></a>
@@ -85,6 +87,24 @@
 <p id="gorusme-bilgi" class="yardim" aria-live="polite"></p>
 <div class="satir"><button type="button" id="gorusme-arastir" class="ikincil">Derin araştırma başlat</button><button type="button" id="gorusme-uret" class="ikincil">Ürün üret</button><button type="button" id="gorusme-yeni" class="ikincil">Yeni görüşme</button></div>
 </section>
+<section data-ekran="reklam" hidden>
+<a class="geri" href="#ana">‹ Ajans paneli</a><h1>Reklam İstihbaratı</h1>
+<p class="yardim">İşletme adını yazın veya söyleyin. Sistem en az 5 doğrudan rakibi bulur; siteleri, Google reklam arşivini, SEO ve funnel yapısını kanıtlarıyla inceler. Reklam yayınlamaz, harcama yapmaz; Meta ve TikTok kütüphaneleri için elle kontrol bağlantısı verir.</p>
+<div class="panel">
+<label for="reklam-isletme">İşletme adı *</label><input id="reklam-isletme" maxlength="160" autocomplete="off" data-testid="reklam-isletme" placeholder="Örn. Santral Kız Öğrenci Yurdu">
+<label for="reklam-konum">Konum (semt, ilçe)</label><input id="reklam-konum" maxlength="120" autocomplete="off" data-testid="reklam-konum" placeholder="Örn. Alibeyköy, Eyüpsultan, İstanbul">
+<details class="ek-alanlar"><summary>Ek bilgiler (isteğe bağlı)</summary>
+<label for="reklam-sektor">Sektör</label><input id="reklam-sektor" maxlength="100" autocomplete="off" placeholder="Örn. öğrenci yurdu">
+<label for="reklam-web">Web adresi</label><input id="reklam-web" type="url" maxlength="300" autocomplete="off" placeholder="https://…">
+<label class="onay"><input type="checkbox" id="reklam-gorsel" checked> Ekran görüntüleri ve reklam görselleri</label>
+</details>
+<div class="satir"><button type="button" id="reklam-mikrofon" class="ikincil">🎙 Söyle</button><button type="button" id="reklam-baslat" data-testid="reklam-baslat">Araştırmayı başlat</button></div>
+<p id="reklam-bilgi" class="yardim" aria-live="polite" data-testid="reklam-bilgi"></p>
+</div>
+<div id="reklam-sonuc" data-testid="reklam-sonuc"></div>
+<h2>Önceki araştırmalar</h2><p class="yardim">Yalnızca bu cihazda saklanır (en fazla 3 sürüm/işletme). Aynı işletme yeniden araştırılınca değişiklikler karşılaştırılır.</p>
+<div id="reklam-gecmis" class="liste" data-testid="reklam-gecmis"></div>
+</section>
 <section data-ekran="urun-uret" hidden>
 <a class="geri" href="#ana">‹ Ana sayfa</a><h1>Ürün üret</h1>
 <p class="aciklama">Kurgusal bir örnek işletme için premium web ürünü bulutta üretilir: araştırma (Gemini), tasarım ve kod (Claude), kalite ve görsel inceleme, bağımsız teknik inceleme, testler ve yayın. Bilgisayarınız kapalıyken çalışır, 30–90 dakika sürebilir. Yayımlanan ürün <strong>DEMO · kurgusal · statik prototiptir</strong>; gerçek işletme bilgisi yazmayın (gerçek müşteri çalışmaları özel akışta kalır).</p>
@@ -145,5 +165,6 @@
 <a href="#ana"><b>⌂</b><span>Ana ekran</span></a><a href="#musteriler"><b>▤</b><span>Müşteriler</span></a><a href="#devam-eden"><b>◷</b><span>İşler</span></a><a href="#ayarlar"><b>⚙</b><span>Ayarlar</span></a>
 </nav>
 <script src="app.js?v=7" defer></script>
+<script src="reklam.js?v=1" defer></script>
 </body>
 </html>

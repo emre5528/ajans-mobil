@@ -1,0 +1,27 @@
+/* Reklam İstihbaratı ekranı */
+.r-ust h2{margin-bottom:.4rem}.r-ust .satir{justify-content:flex-start}
+.r-bolum{margin:1.4rem 0}.r-bolum h3{font-size:1rem;margin:1rem 0 .3rem}
+.r-uyari{background:#fff7e6;border-left:3px solid #b7791f;border-radius:.3rem;padding:.6rem .8rem;color:#5c3d0b}
+.r-izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:.75rem}
+.r-izgara article{border:1px solid var(--line);border-radius:1rem;background:#fff;padding:.8rem;display:flex;flex-direction:column;gap:.3rem;min-width:0}
+.r-izgara article p{margin:.15rem 0}.r-izgara article strong{overflow-wrap:anywhere}
+.r-kart img{width:100%;aspect-ratio:390/780;max-height:330px;object-fit:cover;object-position:top;border-radius:.7rem;border:1px solid var(--line);background:#eef3f2}
+.r-kart.r-isletme{border:2px solid var(--accent)}
+.r-yok{display:grid;place-items:center;height:120px;border-radius:.7rem;background:#eef3f2;color:var(--muted);font-size:.85rem}
+.r-reklamlar img{width:100%;max-height:240px;object-fit:contain;background:#f6f8f8;border-radius:.6rem;border:1px solid var(--line)}
+.r-cubuk{display:grid;grid-template-columns:4.2rem 1fr 3.6rem;align-items:center;gap:.4rem;font-size:.8rem}
+.r-cubuk i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--d),#e3ebe9 var(--d))}
+.r-cubuk b{text-align:right;font-variant-numeric:tabular-nums}
+.r-tablo-sar{overflow-x:auto;margin-top:.8rem;border:1px solid var(--line);border-radius:.8rem;background:#fff}
+.r-tablo{border-collapse:collapse;font-size:.82rem;min-width:100%}
+.r-tablo th,.r-tablo td{padding:.45rem .55rem;border-bottom:1px solid #e7eeec;text-align:center;white-space:nowrap}
+.r-tablo tr>th:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1}
+.r-var{color:#11665a;font-weight:700}.r-yok-h{color:#a23b2a}
+.r-firsat{position:relative;padding-top:1rem!important}
+.r-puan{position:absolute;top:.6rem;right:.7rem;font-size:1.35rem;color:var(--accent);font-variant-numeric:tabular-nums}
+.r-firsat strong{padding-right:2.8rem}
+.r-kanit{display:flex;flex-wrap:wrap;gap:.3rem;font-size:.78rem}.r-kanit a{padding:.05rem .4rem;border-radius:.4rem;background:#eef3f2;text-decoration:none}
+.etiket.gercek_bulgu{background:#dcfce7;color:#14532d}.etiket.tahmin{background:#fef3c7;color:#713f12}.etiket.oneri{background:#e0e7ff;color:#312e81}
+.etiket.r-durum-tamamlandi{background:#dcfce7;color:#14532d}.etiket.r-durum-kismi{background:#fef3c7;color:#713f12}.etiket.r-durum-eksik{background:#fee2e2;color:#7f1d1d}
+.r-kaynaklar{font-size:.84rem;padding-left:1.2rem;overflow-wrap:anywhere}.r-kaynaklar li{margin:.3rem 0}.r-kaynaklar li:target{background:#fff7d6}
+.r-kaynaklar small{color:var(--muted)}
