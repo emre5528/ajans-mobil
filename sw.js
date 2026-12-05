@@ -1,6 +1,6 @@
 "use strict";
-const surum = "ajans-mobil-shell-v18-lead";
-const dosyalar = ["./", "index.html", "app.js?v=8", "app.css?v=3", "reklam.js?v=2", "reklam.css?v=2", "lead.js?v=1", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const surum = "ajans-mobil-shell-v19-arastirma";
+const dosyalar = ["./", "index.html", "app.js?v=9", "app.css?v=3", "reklam.js?v=2", "reklam.css?v=2", "lead.js?v=1", "arastirma.js?v=1", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 const adresler = new Set(dosyalar.map(ad => new URL(ad, self.registration.scope).href));
 
 self.addEventListener("install", event => {
