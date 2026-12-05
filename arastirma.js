@@ -85,7 +85,8 @@ async function arastirmaBaslat() {
         if (v.durum === "soru") { arastirmaSoru(v); eleman("arastirma-bilgi").textContent = "Konum netleşmeli."; konus(v.soru); return; }
         arastirmaCiz(v);
         eleman("arastirma-bilgi").textContent = "Araştırma bitti.";
-        konus("Araştırma bitti. " + (v.olcumler || []).length + " ölçüm, " + (v.cozumler || []).length + " çözüm önerisi.");
+        const lab = (v.olcumler || []).filter(x => x.sinif === "laboratuvar_olcumu").length, kay = (v.olcumler || []).length - lab;
+        konus("Araştırma bitti. " + lab + " laboratuvar ölçümü, " + kay + " kaynaklı bulgu, " + (v.cozumler || []).length + " çözüm önerisi.");
     } catch (hata) {
         eleman("arastirma-bilgi").textContent = hata.message || "İşlem tamamlanamadı.";
     } finally {
