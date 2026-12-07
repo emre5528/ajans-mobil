@@ -183,7 +183,7 @@ async function zipPaketiOku(baytlar) {
         yerel + 30 > merkez || u32(yerel) !== 0x04034b50) throw hata();
 
     const ad = decoder.decode(baytlar.subarray(merkez + 46, merkez + 46 + adBoyutu));
-    if (!["ajans-sunum.ajans", "ajans-durum.ajans", "ajans-prova.ajans", "ajans-anahtar.txt", "ajans-gorusme.ajans", "ajans-reklam.ajans", "ajans-lead.ajans", "sonuc.json", "uygulama-durum.json", "gorev-durum.json", "uygulama-onizleme.json"].includes(ad) ||
+    if (!["ajans-sunum.ajans", "ajans-durum.ajans", "ajans-prova.ajans", "ajans-anahtar.txt", "ajans-gorusme.ajans", "ajans-reklam.ajans", "ajans-lead.ajans", "ajans-arastirma.ajans", "sonuc.json", "uygulama-durum.json", "gorev-durum.json", "uygulama-onizleme.json"].includes(ad) ||
         u16(yerel + 6) !== bayrak || u16(yerel + 8) !== yontem ||
         u16(yerel + 26) !== adBoyutu || yerel + 30 + adBoyutu > merkez ||
         decoder.decode(baytlar.subarray(yerel + 30, yerel + 30 + adBoyutu)) !== ad) throw hata();
@@ -278,7 +278,7 @@ function rota() {
         eleman("teknik").open = true;
         ekran("ayarlar");
     } else {
-        ekran(["ana", "yeni", "musteri-bul", "musteriler", "devam-eden", "tamamlanan", "firsatlar", "raporlar", "sunum", "ayarlar", "teslimatlar", "urun-uret", "gorusme", "reklam", "lead"].includes(hash) ? hash : "ana");
+        ekran(["ana", "yeni", "musteri-bul", "musteriler", "devam-eden", "tamamlanan", "firsatlar", "raporlar", "sunum", "ayarlar", "teslimatlar", "urun-uret", "gorusme", "reklam", "lead", "arastirma"].includes(hash) ? hash : "ana");
         if (hash === "teslimatlar") { teslimatlariYukle(); ozelTeslimatlar(); }
         if (hash === "urun-uret") uretimGecmisi();
         if (hash === "reklam" && typeof reklamGecmisCiz === "function") reklamGecmisCiz();

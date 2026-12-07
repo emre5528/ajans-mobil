@@ -25,6 +25,7 @@
 <a class="kart" href="#musteriler"><span class="simge">▤</span><strong>Müşterilerim</strong><span>Müşteri dosyaları ve geçmiş</span></a>
 <a class="kart" href="#devam-eden"><span class="simge">◷</span><strong>Devam eden işler</strong><span>Görev durumu ve sonraki adımlar</span></a>
 <a class="kart" href="#gorusme" data-testid="kart-gorusme"><span class="simge">☏</span><strong>Müşteri görüşmesi</strong><span>Sahada hızlı analiz ve fiyat</span></a>
+<a class="kart" href="#arastirma" data-testid="kart-arastirma"><span class="simge">⌘</span><strong>Araştırma ve çözüm</strong><span>Serbest komut → ölçüm, hipotez, çözüm, teklif</span></a>
 <a class="kart" href="#lead" data-testid="kart-lead"><span class="simge">⌖</span><strong>Lead Hunter</strong><span>Sektör + konum → 20 işletme, en güçlü 5</span></a>
 <a class="kart" href="#reklam" data-testid="kart-reklam"><span class="simge">◎</span><strong>Reklam İstihbaratı</strong><span>Rakipler, reklam arşivi, fırsatlar</span></a>
 <a class="kart" href="#urun-uret" data-testid="kart-urun-uret"><span class="simge">✦</span><strong>Ürün üret</strong><span>Bulutta tasarla, denetle, yayımla</span></a>
@@ -107,6 +108,22 @@
 <div class="satir"><button type="button" id="reklam-hafiza" class="ikincil" data-testid="reklam-hafiza">Şifreli hafızadan yükle</button></div>
 <div id="reklam-gecmis" class="liste" data-testid="reklam-gecmis"></div>
 </section>
+<section data-ekran="arastirma" hidden>
+<a class="geri" href="#ana">‹ Ajans paneli</a><h1>Araştırma ve çözüm</h1>
+<p class="yardim">Ne istediğinizi yazın veya söyleyin (ör. “rakiplerini ve reklamlarını araştır, çözüm ve teklif hazırla”). Yalnız gerekli modüller çalışır; hafızadaki güncel sonuçlar yeniden kullanılır. Ölçüm, firma iddiası, hipotez, eksik veri ve çözüm ayrı gösterilir. Hiçbir işletmeyle temas kurulmaz.</p>
+<div class="panel">
+<label for="arastirma-talep">Komut</label><textarea id="arastirma-talep" maxlength="600" data-testid="arastirma-talep" placeholder="Örn. bu işletmeyi araştır, çözüm ve teklif hazırla"></textarea>
+<label for="arastirma-ad">İşletme adı *</label><input id="arastirma-ad" maxlength="160" autocomplete="off" data-testid="arastirma-ad">
+<details class="ek-alanlar"><summary>Ek bilgiler</summary>
+<label for="arastirma-web">Web adresi</label><input id="arastirma-web" type="url" maxlength="300" autocomplete="off" placeholder="https://…">
+<label for="arastirma-sektor">Sektör</label><input id="arastirma-sektor" maxlength="100" autocomplete="off">
+<label for="arastirma-konum">Konum (ilçe, il)</label><input id="arastirma-konum" maxlength="120" autocomplete="off">
+</details>
+<div class="satir"><button type="button" id="arastirma-mikrofon" class="ikincil">🎙 Söyle</button><button type="button" id="arastirma-baslat" data-testid="arastirma-baslat">Başlat</button></div>
+<p id="arastirma-bilgi" class="yardim" aria-live="polite" data-testid="arastirma-bilgi"></p>
+</div>
+<div id="arastirma-sonuc" data-testid="arastirma-sonuc"></div>
+</section>
 <section data-ekran="lead" hidden>
 <a class="geri" href="#ana">‹ Ajans paneli</a><h1>Lead Hunter</h1>
 <p class="yardim">Sektör ve konumu yazın veya söyleyin. Sistem bölgedeki 20 gerçek işletmeyi bulur, kurumsal iletişim bilgilerini resmî sitelerinde doğrular ve en güçlü 5 potansiyel müşteriyi ihtiyaç, rakip analizi, fırsat, çözüm ve görüşme sorularıyla çıkarır. Hiçbir işletmeyle temas kurmaz.</p>
@@ -184,8 +201,9 @@
 <nav class="alt" aria-label="Ana gezinme">
 <a href="#ana"><b>⌂</b><span>Ana ekran</span></a><a href="#musteriler"><b>▤</b><span>Müşteriler</span></a><a href="#devam-eden"><b>◷</b><span>İşler</span></a><a href="#ayarlar"><b>⚙</b><span>Ayarlar</span></a>
 </nav>
-<script src="app.js?v=8" defer></script>
+<script src="app.js?v=9" defer></script>
 <script src="reklam.js?v=2" defer></script>
 <script src="lead.js?v=1" defer></script>
+<script src="arastirma.js?v=1" defer></script>
 </body>
 </html>
